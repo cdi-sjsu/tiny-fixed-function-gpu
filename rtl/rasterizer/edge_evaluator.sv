@@ -28,41 +28,26 @@ module edge_evaluator (
 
     output logic busy,
 
-    input stream_if #(
+    stream_if #(
         .DATA_T(gpu_pkg::bbox_candidate_t)
-    ).consumer input_stream,
+    ) input_stream,
 
-    output stream_if #(
+    stream_if #(
         .DATA_T(gpu_pkg::fragment_t)
-    ).producer output_stream
+    ) output_stream
 );
-
-
-    // ========================================================================
-    // Output storage
-    // ========================================================================
 
     // Indicates that output_data currently contains a valid output.
     logic output_valid;
 
-
-    // Typed input and output structures.
     gpu_pkg::bbox_candidate_t input_data;
     gpu_pkg::fragment_t output_data;
 
-    // Fragment generated from the current input candidate.
     gpu_pkg::fragment_t fragment_next;
 
-    // Special token used to signal the end of a frame.
     gpu_pkg::fragment_t end_frame_data;
 
-
-    // ========================================================================
     // Edge-test results
-    // ========================================================================
-
-    // Results of testing each edge equation.
-    //
     // Each signal is one if the candidate pixel passes that edge test.
     logic edge0_inside;
     logic edge1_inside;
@@ -75,13 +60,6 @@ module edge_evaluator (
     // Copy the input interface data into a typed local signal.
     assign input_data = input_stream.data;
 
-
-    // ========================================================================
-    // Edge-pass function
-    // ========================================================================
-    //
-    // Applies the top-left rule to one edge.
-    //
     // A pixel passes an edge when:
     //
     // 1. The edge value is positive, or

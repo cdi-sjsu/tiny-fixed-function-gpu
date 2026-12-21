@@ -25,12 +25,12 @@ module rasterizer_top (
     import gpu_pkg::*;
     import rasterizer_pkg::*;
 
-    stream_if #(.DATA_T(raster_command_t)) queue_input ();
-    stream_if #(.DATA_T(raster_command_t)) queued_commands ();
-    stream_if #(.DATA_T(triangle_setup_t)) setup_stream ();
-    stream_if #(.DATA_T(raster_sample_t)) walked_samples ();
-    stream_if #(.DATA_T(raster_sample_t)) covered_samples ();
-    stream_if #(.DATA_T(fragment_t)) fragments ();
+    stream_if #(.DATA_T(gpu_pkg::raster_command_t)) queue_input ();
+    stream_if #(.DATA_T(gpu_pkg::raster_command_t)) queued_commands ();
+    stream_if #(.DATA_T(gpu_pkg::triangle_setup_t)) setup_stream ();
+    stream_if #(.DATA_T(gpu_pkg::bbox_candidate_t)) walked_samples ();
+    stream_if #(.DATA_T(gpu_pkg::bbox_candidate_t)) covered_samples ();
+    stream_if #(.DATA_T(gpu_pkg::fragment_t)) fragments ();
 
     memory_read_if #(
         .ADDR_T(pixel_addr_t),

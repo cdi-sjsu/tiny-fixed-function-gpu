@@ -29,19 +29,14 @@ module bbox_walker (
 
     output logic busy,
 
-    input stream_if #(
+    stream_if #(
         .DATA_T(gpu_pkg::triangle_setup_t)
-    ).consumer input_stream,
+    ) input_stream,
 
-    output stream_if #(
+    stream_if #(
         .DATA_T(gpu_pkg::bbox_candidate_t)
-    ).producer output_stream
+    ) output_stream
 );
-
-
-    // ========================================================================
-    // Width constants
-    // ========================================================================
 
     // Width of a screen coordinate.
     localparam int CW = gpu_pkg::COORD_WIDTH;
@@ -51,11 +46,6 @@ module bbox_walker (
 
     // Width used for evaluated edge values.
     localparam int EVW = gpu_pkg::EDGE_VALUE_WIDTH;
-
-
-    // ========================================================================
-    // State machine
-    // ========================================================================
 
     // The walker has three operating states:
     //
@@ -75,11 +65,6 @@ module bbox_walker (
     } state_t;
 
     state_t state;
-
-
-    // ========================================================================
-    // Input and output data
-    // ========================================================================
 
     // Indicates that output_data currently contains a valid candidate.
     logic output_valid;
@@ -103,18 +88,9 @@ module bbox_walker (
     assign input_data = input_stream.data;
 
 
-    // ========================================================================
-    // Current pixel location
-    // ========================================================================
-
     // Coordinates of the pixel currently being processed.
     gpu_pkg::pixel_x_t current_x;
     gpu_pkg::pixel_y_t current_y;
-
-
-    // ========================================================================
-    // Edge values
-    // ========================================================================
 
     // Edge values at the first pixel of the current row.
     //
@@ -127,11 +103,6 @@ module bbox_walker (
     logic signed [EVW-1:0] current_edge0;
     logic signed [EVW-1:0] current_edge1;
     logic signed [EVW-1:0] current_edge2;
-
-
-    // ========================================================================
-    // Edge increments
-    // ========================================================================
 
     // Moving one pixel to the right changes an edge value by A * pixel_step.
     logic signed [EVW-1:0] step_x0;
@@ -154,11 +125,6 @@ module bbox_walker (
     logic signed [EVW-1:0] edge_b1_extended;
     logic signed [EVW-1:0] edge_b2_extended;
 
-
-    // ========================================================================
-    // Edge evaluation function
-    // ========================================================================
-    //
     // Evaluates the equation:
     //
     //     E(x,y) = A*x + B*y + C
@@ -266,10 +232,6 @@ module bbox_walker (
 
     endfunction
 
-
-    // ========================================================================
-    // Combinational step and output calculations
-    // ========================================================================
     //
     // This block calculates:
     //
