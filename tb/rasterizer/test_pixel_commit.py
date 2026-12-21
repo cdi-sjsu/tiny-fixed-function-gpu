@@ -69,8 +69,8 @@ async def check_closer_fragment_is_written(dut):
 
     # The depth-read request should now be active.
     assert int(dut.depth_request_valid.value) == 1
-    # Address = y*640 + x = 2*640 + 10 = 1290
-    assert int(dut.depth_address.value) == 1290
+    # Address = y*640 + x = 2*320 + 10 = 650
+    assert int(dut.depth_address.value) == 650
 
     # Wait for the Z-buffer to accept the depth-read request.
     await RisingEdge(dut.clk)
@@ -96,12 +96,12 @@ async def check_closer_fragment_is_written(dut):
     assert int(dut.color_write_request_valid.value) == 1
 
     # Check the depth-write data:
-    # address = 1290, depth = 50
-    assert int(dut.depth_write_data.value) == ((1290 << 16) | 50)
+    # address = 650, depth = 50
+    assert int(dut.depth_write_data.value) == ((650 << 16) | 50)
 
     # Check the color-write data:
-    # address = 1290, color = 0xABC
-    assert int(dut.color_write_data.value) == ((1290 << 12) | 0xABC)
+    # address = 650, color = 0xABC
+    assert int(dut.color_write_data.value) == ((650 << 12) | 0xABC)
 
     # First accept both write requests.
     await RisingEdge(dut.clk)
@@ -162,7 +162,7 @@ async def check_farther_fragment_is_rejected(dut):
 
     await ReadOnly()
     assert int(dut.depth_request_valid.value) == 1
-    assert int(dut.depth_address.value) == 1290
+    assert int(dut.depth_address.value) == 650
 
     # Accept the depth-read request.
     await RisingEdge(dut.clk)
@@ -219,7 +219,7 @@ async def check_equal_depth_is_rejected(dut):
 
     await ReadOnly()
     assert int(dut.depth_request_valid.value) == 1
-    assert int(dut.depth_address.value) == 1290
+    assert int(dut.depth_address.value) == 650
 
     # Accept the depth-read request.
     await RisingEdge(dut.clk)
@@ -257,9 +257,9 @@ async def check_out_of_bounds_fragment_is_dropped(dut):
     dut.color_write_done_valid.value = 0
     dut.fence_ready.value = 0
 
-    # x = 640 is outside the valid range 0 through 639.
+    # x = 320 is outside the valid range 0 through 319.
     dut.in_data.value = pack_fragment(
-        x=640,
+        x=320,
         y=10,
         z=50,
         color=0xABC,
@@ -339,7 +339,7 @@ def pack_fragment(
     color: int = 0,
 ) -> int:
     """Pack fragment_t into its 48-bit representation."""
-    return (end_frame << 47) | (x << 37) | (y << 28) | (z << 12) | color
+    return (end_frame << 45) | (x << 36) | (y << 28) | (z << 12) | color
 
 
 def test_pixel_commit() -> None:

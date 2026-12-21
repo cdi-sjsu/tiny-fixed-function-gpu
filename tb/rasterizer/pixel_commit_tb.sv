@@ -8,7 +8,7 @@ module pixel_commit_tb (
     // Fragment input
     input  logic        in_valid,
     output logic        in_ready,
-    input  logic [47:0] in_data,
+    input  logic [45:0] in_data,
 
     // End-of-frame
     output logic fence_valid,
@@ -20,7 +20,7 @@ module pixel_commit_tb (
     // Depth read
     output logic        depth_request_valid,
     input  logic         depth_request_ready,
-    output logic [18:0] depth_address,
+    output logic [16:0] depth_address,
 
     output logic        depth_response_ready,
     input  logic         depth_response_valid,
@@ -29,7 +29,7 @@ module pixel_commit_tb (
     // Depth write
     output logic        depth_write_request_valid,
     input  logic         depth_write_request_ready,
-    output logic [34:0] depth_write_data,
+    output logic [32:0] depth_write_data,
 
     output logic        depth_write_done_ready,
     input  logic         depth_write_done_valid,
@@ -37,7 +37,7 @@ module pixel_commit_tb (
     // Color write
     output logic        color_write_request_valid,
     input  logic         color_write_request_ready,
-    output logic [30:0] color_write_data,
+    output logic [28:0] color_write_data,
 
     output logic        color_write_done_ready,
     input  logic         color_write_done_valid
