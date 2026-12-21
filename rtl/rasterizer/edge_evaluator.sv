@@ -26,14 +26,15 @@ module edge_evaluator (
     input logic clk,
     input logic rst_n,
 
-    // High whenever a fragment or end-of-frame token is being held.
     output logic busy,
 
-    // Candidate pixels received from bbox_walker.
-    bbox_candidate_stream_if.consumer input_stream,
+    input stream_if #(
+        .DATA_T(gpu_pkg::bbox_candidate_t)
+    ).consumer input_stream,
 
-    // Valid fragments sent to fragment_interpolator. Fragments are just pixels that have passed the triangle's edge tests
-    fragment_stream_if.producer output_stream
+    output stream_if #(
+        .DATA_T(gpu_pkg::fragment_t)
+    ).producer output_stream
 );
 
 

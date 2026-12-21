@@ -24,18 +24,15 @@ module triangle_setup (
     input logic clk,
     input logic rst_n,
 
-    // Indicates that this module currently has an output waiting.
     output logic busy,
 
-    // Input stream from the geometry stage.
-    //
-    // This module consumes raster_command_t data.
-    raster_command_stream_if.consumer input_stream,
+    input stream_if #(
+        .DATA_T(gpu_pkg::raster_command_t)
+    ).consumer input_stream,
 
-    // Output stream going to bbox_walker.
-    //
-    // This module produces triangle_setup_t data.
-    triangle_setup_stream_if.producer output_stream
+    output stream_if #(
+        .DATA_T(gpu_pkg::triangle_setup_t)
+    ).producer output_stream
 );
 
     // Width of a signed screen coordinate.

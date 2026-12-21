@@ -27,14 +27,15 @@ module bbox_walker (
     input logic clk,
     input logic rst_n,
 
-    // High whenever the walker is processing a triangle or holding output.
     output logic busy,
 
-    // Input from triangle_setup.
-    triangle_setup_stream_if.consumer input_stream,
+    input stream_if #(
+        .DATA_T(gpu_pkg::triangle_setup_t)
+    ).consumer input_stream,
 
-    // Output to edge_evaluator.
-    bbox_candidate_stream_if.producer output_stream
+    output stream_if #(
+        .DATA_T(gpu_pkg::bbox_candidate_t)
+    ).producer output_stream
 );
 
 
