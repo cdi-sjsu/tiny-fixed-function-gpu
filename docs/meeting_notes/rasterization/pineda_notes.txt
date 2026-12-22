@@ -42,8 +42,38 @@ Weights
     - Weight for C = edge_function(A, B, P) / area
 
 ----------------------------------
-1) Find edges
-2) Create bounding box
-3) Find weights to each edge
-4) Index across row 1, bottom left -> right
-5) Move up one row, repeat
+11/22/26
+- create teroshdl.deps.f -> terosHDL -> linter -> set arguments to --language 1800-2012 -f rtl/teroshdl_deps.f
+  This fixes issues about not finding the gpu pkg.
+  Test using verilator (compile) to find errors for the sv files
+  --lint-only --language 1800-2012 \
+  --top-module triangle_setup \
+  rtl/pkg/gpu_pkg.sv \
+  rtl/interfaces/rasterizer_stream_if.sv \
+  rtl/rasterizer/triangle_setup.sv 
+- added rasterizer_stream_if.sv
+  - Defines the typed communication channels between the rasterizer modules
+  - The modports define which side is allowed to drive each signal. there are producer and consumer for each of 
+  valid, data, and ready. Producer drives valid and data, while reading ready. This lets the modules connect cleanly.
+  - I know we have stream_if.sv, ask if I should just replace it
+- got the 3 files to compile through verilator! what does this mean?
+  - Verilator successfully parsed the systemverilog syntax, found all packages, built the module hierarchy, found no fatal error
+  - DOES NOT MEAN the rasterizer works correctly, we need to run CocoTB simulation
+    - Send test triangle through the pipeline
+    - Check bounding box, edge values, output pixels,
+    - Compile the three modules together through their wrapper
+11/24/26
+- triangle_setup: first geometry stage of the rasterizer
+  - receives one triangle command and produces:
+    - triangle's screen space bounding box
+    - three edge equations
+    - top-left edge information
+    - Normalized triangle
+    - validity flag
+  - input uses Consumer modport
+    - input_stream.valid: input producer has a command available
+    - input_stream.data: the triangle command
+    - input_stream.ready: the module can accept the command
+  - A transfer occurs when input_stream.valid && input_stream.ready
+  - output uses Producer modport
+    - A result transfers when output_stream.valid && output_stream.ready
