@@ -9,6 +9,7 @@ package geometry_pkg;
     /* verilator lint_off UNUSEDPARAM */
     localparam geometry_scalar_t GEOMETRY_ONE = geometry_scalar_t'(1) << GEOMETRY_FRAC_BITS;
     /* verilator lint_on UNUSEDPARAM */
+    typedef logic [11:0] rgb444_t; // the color we packaging yo
 
     // Homogeneous vector before perspective division.
     typedef struct packed {
@@ -16,15 +17,16 @@ package geometry_pkg;
         geometry_scalar_t y;
         geometry_scalar_t z;
         geometry_scalar_t w;
+        rgb444_t color; // this now correctly adds color to it all for clipping my module to use
     } xyzw_vector_t;
 
     // Geometry-space triangle, before conversion to screen coordinates.
     typedef struct packed {
-        xyzw_vector_t vector_1;
-        xyzw_vector_t vector_2;
-        xyzw_vector_t vector_3;
-    } geometry_triangle_t;
-
+    xyzw_vector_t vector_1;
+    xyzw_vector_t vector_2;
+    xyzw_vector_t vector_3;
+} geometry_triangle_t;
+    
     typedef geometry_scalar_t [3:0][3:0] transformation_matrix_t;
 
 endpackage
