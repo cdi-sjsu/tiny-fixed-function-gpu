@@ -1,6 +1,8 @@
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ReadOnly, RisingEdge
+from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+
+from tools.sim_runner import SimulationSuite, run_simulation
 
 
 def q4_4(value):
@@ -9,7 +11,7 @@ def q4_4(value):
 
 @cocotb.test()
 async def test_triangle_setup(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, units="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
 
     dut.rst_n.value = 0
     dut.cmd_valid.value = 0
@@ -43,10 +45,9 @@ async def test_triangle_setup(dut):
     dut.cmd_valid.value = 1
 
     while True:
-        await RisingEdge(dut.clk)
-        await ReadOnly()
-
+        await FallingEdge(dut.clk)
         if int(dut.cmd_ready.value) == 1:
+            await RisingEdge(dut.clk)
             break
 
     dut.cmd_valid.value = 0
@@ -66,17 +67,17 @@ async def test_triangle_setup(dut):
     assert int(dut.setup_max_y.value) == 20
 
     # Expected edge coefficients for the test triangle.
-    assert dut.setup_edge_a0.value.signed_integer == -160
-    assert dut.setup_edge_b0.value.signed_integer == -160
-    assert dut.setup_edge_c0.value.signed_integer == 76800
+    assert dut.setup_edge_a0.value.to_signed() == -160
+    assert dut.setup_edge_b0.value.to_signed() == -160
+    assert dut.setup_edge_c0.value.to_signed() == 76800
 
-    assert dut.setup_edge_a1.value.signed_integer == 160
-    assert dut.setup_edge_b1.value.signed_integer == 0
-    assert dut.setup_edge_c1.value.signed_integer == -25600
+    assert dut.setup_edge_a1.value.to_signed() == 160
+    assert dut.setup_edge_b1.value.to_signed() == 0
+    assert dut.setup_edge_c1.value.to_signed() == -25600
 
-    assert dut.setup_edge_a2.value.signed_integer == 0
-    assert dut.setup_edge_b2.value.signed_integer == 160
-    assert dut.setup_edge_c2.value.signed_integer == -25600
+    assert dut.setup_edge_a2.value.to_signed() == 0
+    assert dut.setup_edge_b2.value.to_signed() == 160
+    assert dut.setup_edge_c2.value.to_signed() == -25600
 
     assert int(dut.setup_edge0_top_left.value) == 0
     assert int(dut.setup_edge1_top_left.value) == 1
@@ -84,5 +85,15 @@ async def test_triangle_setup(dut):
 
     print("triangle_setup test passed")
 
-    dut.setup_ready.value = 1
-    await RisingEdge(dut.clk)
+def test_triangle_setup_simulation():
+    run_simulation(
+        SimulationSuite(
+            name="triangle_setup",
+            top="triangle_setup_wrapper",
+            test_module="tb.common.test_triangle_setup",
+            sources=(
+                "rtl/rasterizer/triangle_setup.sv",
+                "tb/common/triangle_setup_wrapper.sv",
+            ),
+        )
+    )

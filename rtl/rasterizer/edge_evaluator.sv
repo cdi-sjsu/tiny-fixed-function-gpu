@@ -8,7 +8,7 @@
 // edge_evaluator
 // ============================================================================
 //
-// This module receives candidate pixels from bbox_walker and determines whether
+// This module receives bounding-box candidates from bbox_walker and determines whether
 // each pixel is inside the triangle.
 //
 // It evaluates the three edge functions using the top-left rule:
@@ -19,7 +19,7 @@
 //
 //     E == 0 and the edge is a top-left edge
 //
-// Pixels that pass all three edge tests are forwarded as fragments.
+// Covered candidates are forwarded as fragment_t packets.
 //
 // ============================================================================
 module edge_evaluator (
@@ -70,12 +70,12 @@ module edge_evaluator (
     //
     function automatic logic edge_passes (
         input gpu_pkg::edge_value_t edge_value,
-        input logic edge_is_top_left
+        input logic edge_is_inclusive
     );
         begin
             edge_passes =
                 (edge_value > '0) ||
-                ((edge_value == '0) && edge_is_top_left);
+                ((edge_value == '0) && edge_is_inclusive);
         end
     endfunction
 
@@ -127,40 +127,28 @@ module edge_evaluator (
 
         // A pixel is inside only if:
         //
-        // - The triangle is valid.
         // - The pixel passes edge 0.
         // - The pixel passes edge 1.
         // - The pixel passes edge 2.
         //
         pixel_inside =
-            input_data.triangle_valid &&
+            !input_data.end_frame &&
             edge0_inside &&
             edge1_inside &&
             edge2_inside;
 
 
         // =====================================================================
-        // Build a normal fragment
+        // Build a normal fragment for the next pipeline stage.
         // =====================================================================
 
-        // This is not an end-of-frame token.
-        fragment_next.end_frame =
-            1'b0;
-
-        // Indicates whether this candidate passed the triangle tests.
-        fragment_next.fragment_valid =
-            pixel_inside;
-
-        // Forward the pixel coordinate.
-        fragment_next.x =
-            input_data.x;
-
-        fragment_next.y =
-            input_data.y;
-
-        // Forward the triangle data for later depth and color interpolation.
-        fragment_next.triangle =
-            input_data.triangle;
+        // Forward only the fields required by the fragment interface.
+        fragment_next = '0;
+        fragment_next.x = input_data.x;
+        fragment_next.y = input_data.y;
+        fragment_next.triangle = input_data.triangle;
+        fragment_next.end_frame = 1'b0;
+        fragment_next.fragment_valid = pixel_inside;
 
 
         // =====================================================================
@@ -169,9 +157,7 @@ module edge_evaluator (
 
         end_frame_data.end_frame =
             1'b1;
-
-        end_frame_data.fragment_valid =
-            1'b0;
+        end_frame_data.fragment_valid = 1'b0;
     end
 
 

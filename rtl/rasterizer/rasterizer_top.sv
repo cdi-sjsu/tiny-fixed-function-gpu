@@ -29,8 +29,8 @@ module rasterizer_top (
     stream_if #(.DATA_T(gpu_pkg::raster_command_t)) queued_commands ();
     stream_if #(.DATA_T(gpu_pkg::triangle_setup_t)) setup_stream ();
     stream_if #(.DATA_T(gpu_pkg::bbox_candidate_t)) walked_samples ();
-    stream_if #(.DATA_T(gpu_pkg::bbox_candidate_t)) covered_samples ();
-    stream_if #(.DATA_T(gpu_pkg::fragment_t)) fragments ();
+    stream_if #(.DATA_T(gpu_pkg::fragment_t)) covered_samples ();
+    stream_if #(.DATA_T(rasterizer_pkg::fragment_t)) fragments ();
 
     memory_read_if #(
         .ADDR_T(pixel_addr_t),

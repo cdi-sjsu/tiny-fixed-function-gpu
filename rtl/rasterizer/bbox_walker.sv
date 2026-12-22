@@ -29,13 +29,9 @@ module bbox_walker (
 
     output logic busy,
 
-    stream_if #(
-        .DATA_T(gpu_pkg::triangle_setup_t)
-    ) input_stream,
+    stream_if.consumer input_stream,
 
-    stream_if #(
-        .DATA_T(gpu_pkg::bbox_candidate_t)
-    ) output_stream
+    stream_if.producer output_stream
 );
 
     // Width of a screen coordinate.
