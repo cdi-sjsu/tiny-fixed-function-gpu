@@ -6,13 +6,13 @@ module fragment_interpolator_tb (
     input logic rst_n,
 
     // Input raster sample
-    input  logic        in_valid,
-    output logic        in_ready,
+    input  logic         in_valid,
+    output logic         in_ready,
     input  logic [338:0] in_data,
 
     // Output fragment
     output logic        out_valid,
-    input  logic         out_ready,
+    input  logic        out_ready,
     output logic [45:0] out_data,
 
     output logic busy
@@ -20,13 +20,9 @@ module fragment_interpolator_tb (
 
     import rasterizer_pkg::*;
 
-    stream_if #(
-        .DATA_T(raster_sample_t)
-    ) input_stream ();
+    stream_if #(.DATA_T(raster_sample_t)) input_stream ();
 
-    stream_if #(
-        .DATA_T(fragment_t)
-    ) output_stream ();
+    stream_if #(.DATA_T(fragment_t)) output_stream ();
 
     assign input_stream.valid = in_valid;
     assign input_stream.data = raster_sample_t'(in_data);

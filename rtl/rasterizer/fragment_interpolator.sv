@@ -15,14 +15,11 @@ module fragment_interpolator (
     import gpu_pkg::*;
     import rasterizer_pkg::*;
 
-    localparam attribute_t HALF_LSB =
-        attribute_t'(1 <<< (ATTR_FRAC_BITS - 1));
+    localparam attribute_t HALF_LSB = attribute_t'(1 <<< (ATTR_FRAC_BITS - 1));
 
-    localparam attribute_t DEPTH_MAX_VALUE =
-        attribute_t'({DEPTH_WIDTH{1'b1}}) <<< ATTR_FRAC_BITS;
+    localparam attribute_t DEPTH_MAX_VALUE = attribute_t'({DEPTH_WIDTH{1'b1}}) <<< ATTR_FRAC_BITS;
 
-    localparam attribute_t COLOR_MAX_VALUE =
-        attribute_t'(15) <<< ATTR_FRAC_BITS;
+    localparam attribute_t COLOR_MAX_VALUE = attribute_t'(15) <<< ATTR_FRAC_BITS;
 
     fragment_t saved_fragment;
     logic output_valid;
@@ -42,9 +39,7 @@ module fragment_interpolator (
         end
     endfunction
 
-    function automatic logic [3:0] convert_channel(
-        input attribute_t value
-    );
+    function automatic logic [3:0] convert_channel(input attribute_t value);
         attribute_t rounded;
 
         begin
@@ -59,9 +54,7 @@ module fragment_interpolator (
         end
     endfunction
 
-    function automatic fragment_t make_fragment(
-        input raster_sample_t sample
-    );
+    function automatic fragment_t make_fragment(input raster_sample_t sample);
         fragment_t result;
 
         begin
@@ -86,8 +79,7 @@ module fragment_interpolator (
 
     // One-entry output buffer.
     // It holds the fragment if the next module is not ready.
-    assign input_stream.ready =
-        rst_n && (!output_valid || output_stream.ready);
+    assign input_stream.ready = rst_n && (!output_valid || output_stream.ready);
 
     assign output_stream.valid = output_valid;
     assign output_stream.data = saved_fragment;
@@ -95,7 +87,7 @@ module fragment_interpolator (
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            output_valid <= 1'b0;
+            output_valid   <= 1'b0;
             saved_fragment <= '0;
         end else begin
             if (output_valid && output_stream.ready) begin
@@ -103,9 +95,8 @@ module fragment_interpolator (
             end
 
             if (input_stream.valid && input_stream.ready) begin
-                saved_fragment <=
-                    make_fragment(raster_sample_t'(input_stream.data));
-                output_valid <= 1'b1;
+                saved_fragment <= make_fragment(raster_sample_t'(input_stream.data));
+                output_valid   <= 1'b1;
             end
         end
     end
