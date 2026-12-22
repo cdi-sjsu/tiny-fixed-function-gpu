@@ -42,3 +42,5 @@ files:
   file_type: systemVerilogSource
 - name: rtl/top.sv
   file_type: systemVerilogSource
+- name: rtl/vga/frame_buffer.sv
+  file_type: systemVerilogSource

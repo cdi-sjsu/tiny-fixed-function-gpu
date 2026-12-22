@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-module triangle_bbox_edge_wrapper (
+module triangle_bbox_edge_tb (
     input logic clk,
     input logic rst_n,
 
@@ -12,18 +12,18 @@ module triangle_bbox_edge_wrapper (
     input logic signed [gpu_pkg::COORD_WIDTH-1:0] cmd_v0_x,
     input logic signed [gpu_pkg::COORD_WIDTH-1:0] cmd_v0_y,
     input logic        [gpu_pkg::DEPTH_WIDTH-1:0] cmd_v0_z,
-    input logic        [11:0] cmd_v0_color,
+    input logic        [                    11:0] cmd_v0_color,
     input logic signed [gpu_pkg::COORD_WIDTH-1:0] cmd_v1_x,
     input logic signed [gpu_pkg::COORD_WIDTH-1:0] cmd_v1_y,
     input logic        [gpu_pkg::DEPTH_WIDTH-1:0] cmd_v1_z,
-    input logic        [11:0] cmd_v1_color,
+    input logic        [                    11:0] cmd_v1_color,
     input logic signed [gpu_pkg::COORD_WIDTH-1:0] cmd_v2_x,
     input logic signed [gpu_pkg::COORD_WIDTH-1:0] cmd_v2_y,
     input logic        [gpu_pkg::DEPTH_WIDTH-1:0] cmd_v2_z,
-    input logic        [11:0] cmd_v2_color,
+    input logic        [                    11:0] cmd_v2_color,
 
     output logic out_valid,
-    input  logic out_ready,
+    input logic out_ready,
     output logic out_end_frame,
     output logic out_fragment_valid,
     output logic [gpu_pkg::PIXEL_X_WIDTH-1:0] out_x,
@@ -63,16 +63,25 @@ module triangle_bbox_edge_wrapper (
     assign out_y = fragment_stream.data.y;
 
     triangle_setup setup (
-        .clk(clk), .rst_n(rst_n), .busy(),
-        .input_stream(command_stream), .output_stream(setup_stream)
+        .clk(clk),
+        .rst_n(rst_n),
+        .busy(),
+        .input_stream(command_stream),
+        .output_stream(setup_stream)
     );
     bbox_walker walker (
-        .clk(clk), .rst_n(rst_n), .busy(),
-        .input_stream(setup_stream), .output_stream(candidate_stream)
+        .clk(clk),
+        .rst_n(rst_n),
+        .busy(),
+        .input_stream(setup_stream),
+        .output_stream(candidate_stream)
     );
     edge_evaluator evaluator (
-        .clk(clk), .rst_n(rst_n), .busy(),
-        .input_stream(candidate_stream), .output_stream(fragment_stream)
+        .clk(clk),
+        .rst_n(rst_n),
+        .busy(),
+        .input_stream(candidate_stream),
+        .output_stream(fragment_stream)
     );
 endmodule
 

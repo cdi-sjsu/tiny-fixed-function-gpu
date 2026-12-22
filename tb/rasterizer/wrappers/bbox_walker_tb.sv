@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-module bbox_walker_wrapper (
+module bbox_walker_tb (
     input logic clk,
     input logic rst_n,
 

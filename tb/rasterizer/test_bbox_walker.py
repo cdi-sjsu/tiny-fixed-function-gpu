@@ -6,7 +6,6 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
 from tools.sim_runner import SimulationSuite, run_simulation
 
-
 COORD_FRAC_BITS = 4
 EDGE_AB_WIDTH = 21
 EDGE_C_WIDTH = 41
@@ -71,7 +70,7 @@ def expected_edges(x: int, y: int) -> tuple[int, int, int]:
 
 
 @cocotb.test()
-async def test_bbox_walker_walks_the_inclusive_bbox(dut):
+async def check_bbox_walker_walks_the_inclusive_bbox(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
     await reset_dut(dut)
     await send_setup(dut, end_frame=False)
@@ -85,9 +84,15 @@ async def test_bbox_walker_walks_the_inclusive_bbox(dut):
                 break
         x = int(dut.out_x.value)
         y = int(dut.out_y.value)
-        actual.append((x, y, int(dut.out_edge0.value.to_signed()),
-                       int(dut.out_edge1.value.to_signed()),
-                       int(dut.out_edge2.value.to_signed())))
+        actual.append(
+            (
+                x,
+                y,
+                int(dut.out_edge0.value.to_signed()),
+                int(dut.out_edge1.value.to_signed()),
+                int(dut.out_edge2.value.to_signed()),
+            )
+        )
 
     expected = []
     for y in (3, 4):
@@ -101,11 +106,11 @@ def test_bbox_walker():
     run_simulation(
         SimulationSuite(
             name="bbox_walker",
-            top="bbox_walker_wrapper",
+            top="bbox_walker_tb",
             test_module="tb.rasterizer.test_bbox_walker",
             sources=(
                 "rtl/rasterizer/bbox_walker.sv",
-                "tb/rasterizer/bbox_walker_wrapper.sv",
+                "tb/rasterizer/wrappers/bbox_walker_tb.sv",
             ),
         )
     )

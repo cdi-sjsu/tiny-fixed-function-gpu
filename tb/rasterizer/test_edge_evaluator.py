@@ -4,7 +4,6 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
 from tools.sim_runner import SimulationSuite, run_simulation
 
-
 EDGE_WIDTH = 2 * 20 + 2
 ATTR_WIDTH = 48
 
@@ -110,7 +109,7 @@ async def assert_no_output(dut, cycles: int = 3) -> None:
 
 
 @cocotb.test()
-async def test_interior_sample_is_forwarded(dut):
+async def check_interior_sample_is_forwarded(dut):
     await setup_dut(dut)
 
     expected = {
@@ -142,7 +141,7 @@ async def test_interior_sample_is_forwarded(dut):
 
 
 @cocotb.test()
-async def test_outside_sample_is_discarded(dut):
+async def check_outside_sample_is_discarded(dut):
     await setup_dut(dut)
 
     await send_sample(dut, edges=(10, -1, 30))
@@ -150,7 +149,7 @@ async def test_outside_sample_is_discarded(dut):
 
 
 @cocotb.test()
-async def test_top_left_inclusive_edges(dut):
+async def check_top_left_inclusive_edges(dut):
     for edge_index in range(3):
         await reset_dut(dut)
 
@@ -165,7 +164,7 @@ async def test_top_left_inclusive_edges(dut):
 
 
 @cocotb.test()
-async def test_end_frame_is_always_forwarded(dut):
+async def check_end_frame_is_always_forwarded(dut):
     await setup_dut(dut)
 
     await send_sample(dut, end_frame=1, edges=(-10, -20, -30))
@@ -176,7 +175,7 @@ async def test_end_frame_is_always_forwarded(dut):
 
 
 @cocotb.test()
-async def test_output_backpressure_holds_sample_and_busy(dut):
+async def check_output_backpressure_holds_sample_and_busy(dut):
     await setup_dut(dut)
     dut.out_ready.value = 0
 
@@ -206,11 +205,11 @@ def test_edge_evaluator():
     run_simulation(
         SimulationSuite(
             name="edge_evaluator",
-            top="edge_evaluator_wrapper",
+            top="edge_evaluator_tb",
             test_module="tb.rasterizer.test_edge_evaluator",
             sources=(
                 "rtl/rasterizer/edge_evaluator.sv",
-                "tb/rasterizer/edge_evaluator_wrapper.sv",
+                "tb/rasterizer/wrappers/edge_evaluator_tb.sv",
             ),
         )
     )

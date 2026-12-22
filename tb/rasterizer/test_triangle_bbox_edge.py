@@ -6,7 +6,6 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
 from tools.sim_runner import SimulationSuite, run_simulation
 
-
 FRAC_BITS = 4
 COORD_WIDTH = 20
 DEPTH_WIDTH = 16
@@ -43,9 +42,9 @@ def edge_coefficients(vertices: list[tuple[int, int]]):
 def expected_covered_pixels(vertices: list[tuple[int, int]]) -> set[tuple[int, int]]:
     edges = edge_coefficients(vertices)
     min_x = max(0, min(x for x, _ in vertices))
-    max_x = min(639, max(x for x, _ in vertices))
+    max_x = min(319, max(x for x, _ in vertices))
     min_y = max(0, min(y for _, y in vertices))
-    max_y = min(479, max(y for _, y in vertices))
+    max_y = min(239, max(y for _, y in vertices))
 
     covered = set()
     for y in range(min_y, max_y + 1):
@@ -67,9 +66,7 @@ async def reset_dut(dut) -> None:
     dut.cmd_valid.value = 0
     dut.cmd_end_frame.value = 0
     dut.out_ready.value = 1
-    for name in (
-        "cmd_v0_x", "cmd_v0_y", "cmd_v1_x", "cmd_v1_y", "cmd_v2_x", "cmd_v2_y"
-    ):
+    for name in ("cmd_v0_x", "cmd_v0_y", "cmd_v1_x", "cmd_v1_y", "cmd_v2_x", "cmd_v2_y"):
         set_signed(getattr(dut, name), 0, COORD_WIDTH)
     for name in ("cmd_v0_z", "cmd_v1_z", "cmd_v2_z"):
         getattr(dut, name).value = 0
@@ -99,7 +96,7 @@ async def send_command(dut, vertices: list[tuple[int, int]], end_frame: bool) ->
 
 
 @cocotb.test()
-async def test_triangle_setup_bbox_walker_and_edge_evaluator(dut):
+async def check_triangle_setup_bbox_walker_and_edge_evaluator(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
     await reset_dut(dut)
 
@@ -128,13 +125,13 @@ def test_triangle_bbox_edge_pipeline():
     run_simulation(
         SimulationSuite(
             name="triangle_bbox_edge",
-            top="triangle_bbox_edge_wrapper",
+            top="triangle_bbox_edge_tb",
             test_module="tb.rasterizer.test_triangle_bbox_edge",
             sources=(
                 "rtl/rasterizer/triangle_setup.sv",
                 "rtl/rasterizer/bbox_walker.sv",
                 "rtl/rasterizer/edge_evaluator.sv",
-                "tb/rasterizer/triangle_bbox_edge_wrapper.sv",
+                "tb/rasterizer/wrappers/triangle_bbox_edge_tb.sv",
             ),
         )
     )

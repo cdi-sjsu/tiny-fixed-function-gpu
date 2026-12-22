@@ -2,26 +2,26 @@
 `default_nettype none
 
 // Scalar-port wrapper used by the Cocotb edge_evaluator tests.
-module edge_evaluator_wrapper (
+module edge_evaluator_tb (
     input logic clk,
     input logic rst_n,
 
-    input  logic in_valid,
+    input logic in_valid,
     output logic in_ready,
-    input  logic in_end_frame,
-    input  logic [gpu_pkg::PIXEL_X_WIDTH-1:0] in_x,
-    input  logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] in_y,
-    input  logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] in_edge0,
-    input  logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] in_edge1,
-    input  logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] in_edge2,
-    input  logic [2:0] in_inclusive_edge,
-    input  logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_z,
-    input  logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_color_r,
-    input  logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_color_g,
-    input  logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_color_b,
+    input logic in_end_frame,
+    input logic [gpu_pkg::PIXEL_X_WIDTH-1:0] in_x,
+    input logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] in_y,
+    input logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] in_edge0,
+    input logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] in_edge1,
+    input logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] in_edge2,
+    input logic [2:0] in_inclusive_edge,
+    input logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_z,
+    input logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_color_r,
+    input logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_color_g,
+    input logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] in_color_b,
 
     output logic out_valid,
-    input  logic out_ready,
+    input logic out_ready,
     output logic out_end_frame,
     output logic [gpu_pkg::PIXEL_X_WIDTH-1:0] out_x,
     output logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] out_y,
@@ -35,13 +35,9 @@ module edge_evaluator_wrapper (
     output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] out_color_b,
     output logic busy
 );
-    stream_if #(
-        .DATA_T(rasterizer_pkg::raster_sample_t)
-    ) input_stream ();
+    stream_if #(.DATA_T(rasterizer_pkg::raster_sample_t)) input_stream ();
 
-    stream_if #(
-        .DATA_T(rasterizer_pkg::raster_sample_t)
-    ) output_stream ();
+    stream_if #(.DATA_T(rasterizer_pkg::raster_sample_t)) output_stream ();
 
     always_comb begin
         input_stream.data = '0;

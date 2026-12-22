@@ -28,13 +28,9 @@ module edge_evaluator (
 
     output logic busy,
 
-    stream_if #(
-        .DATA_T(gpu_pkg::bbox_candidate_t)
-    ) input_stream,
+    stream_if#(.DATA_T(gpu_pkg::bbox_candidate_t)) input_stream,
 
-    stream_if #(
-        .DATA_T(gpu_pkg::fragment_t)
-    ) output_stream
+    stream_if#(.DATA_T(gpu_pkg::fragment_t)) output_stream
 );
 
     // Indicates that output_data currently contains a valid output.
@@ -68,14 +64,10 @@ module edge_evaluator (
     // This rule prevents adjacent triangles from drawing the same boundary
     // pixel twice.
     //
-    function automatic logic edge_passes (
-        input gpu_pkg::edge_value_t edge_value,
-        input logic edge_is_inclusive
-    );
+    function automatic logic edge_passes(input gpu_pkg::edge_value_t edge_value,
+                                         input logic edge_is_inclusive);
         begin
-            edge_passes =
-                (edge_value > '0) ||
-                ((edge_value == '0) && edge_is_inclusive);
+            edge_passes = (edge_value > '0) || ((edge_value == '0) && edge_is_inclusive);
         end
     endfunction
 
@@ -105,24 +97,15 @@ module edge_evaluator (
 
 
         // Test edge 0.
-        edge0_inside = edge_passes(
-            input_data.edge0,
-            input_data.edge0_top_left
-        );
+        edge0_inside = edge_passes(input_data.edge0, input_data.edge0_top_left);
 
 
         // Test edge 1.
-        edge1_inside = edge_passes(
-            input_data.edge1,
-            input_data.edge1_top_left
-        );
+        edge1_inside = edge_passes(input_data.edge1, input_data.edge1_top_left);
 
 
         // Test edge 2.
-        edge2_inside = edge_passes(
-            input_data.edge2,
-            input_data.edge2_top_left
-        );
+        edge2_inside = edge_passes(input_data.edge2, input_data.edge2_top_left);
 
 
         // A pixel is inside only if:
@@ -131,11 +114,7 @@ module edge_evaluator (
         // - The pixel passes edge 1.
         // - The pixel passes edge 2.
         //
-        pixel_inside =
-            !input_data.end_frame &&
-            edge0_inside &&
-            edge1_inside &&
-            edge2_inside;
+        pixel_inside = !input_data.end_frame && edge0_inside && edge1_inside && edge2_inside;
 
 
         // =====================================================================
@@ -155,8 +134,7 @@ module edge_evaluator (
         // Build an end-of-frame token
         // =====================================================================
 
-        end_frame_data.end_frame =
-            1'b1;
+        end_frame_data.end_frame = 1'b1;
         end_frame_data.fragment_valid = 1'b0;
     end
 
@@ -171,23 +149,19 @@ module edge_evaluator (
     // 2. The current output is being consumed this cycle.
     //
     // This creates a one-entry output buffer.
-    assign input_stream.ready =
-        !output_valid || output_stream.ready;
+    assign input_stream.ready = !output_valid || output_stream.ready;
 
 
     // Output is valid whenever output_data contains a result.
-    assign output_stream.valid =
-        output_valid;
+    assign output_stream.valid = output_valid;
 
 
     // Drive the output stream with the registered result.
-    assign output_stream.data =
-        output_data;
+    assign output_stream.data = output_data;
 
 
     // The module is busy while it is holding an output result.
-    assign busy =
-        output_valid;
+    assign busy = output_valid;
 
 
     // ========================================================================
@@ -208,13 +182,10 @@ module edge_evaluator (
         if (!rst_n) begin
             output_valid <= 1'b0;
             output_data  <= '0;
-        end
-
-        else begin
+        end else begin
 
             // A candidate was accepted from bbox_walker.
-            if (input_stream.valid &&
-                input_stream.ready) begin
+            if (input_stream.valid && input_stream.ready) begin
 
 
                 // =============================================================
@@ -226,38 +197,28 @@ module edge_evaluator (
                 if (input_data.end_frame) begin
                     output_data  <= end_frame_data;
                     output_valid <= 1'b1;
-                end
-
-
-                // =============================================================
-                // Valid pixel inside the triangle
-                // =============================================================
-                //
-                // Forward this candidate to the next pipeline stage.
-                //
+                end  // =============================================================
+                     // Valid pixel inside the triangle
+                     // =============================================================
+                     //
+                     // Forward this candidate to the next pipeline stage.
+                     //
                 else if (pixel_inside) begin
                     output_data  <= fragment_next;
                     output_valid <= 1'b1;
-                end
-
-
-                // =============================================================
-                // Pixel outside the triangle
-                // =============================================================
-                //
-                // Pixels outside the triangle are discarded and do not produce
-                // an output fragment.
-                //
+                end  // =============================================================
+                     // Pixel outside the triangle
+                     // =============================================================
+                     //
+                     // Pixels outside the triangle are discarded and do not produce
+                     // an output fragment.
+                     //
                 else begin
                     output_valid <= 1'b0;
                 end
-            end
-
-
-            // If there was no replacement input, clear the output after the
-            // downstream module accepts it.
-            else if (output_valid &&
-                     output_stream.ready) begin
+            end  // If there was no replacement input, clear the output after the
+                 // downstream module accepts it.
+            else if (output_valid && output_stream.ready) begin
                 output_valid <= 1'b0;
             end
         end

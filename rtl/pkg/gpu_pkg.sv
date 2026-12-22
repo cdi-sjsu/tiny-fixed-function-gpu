@@ -30,12 +30,12 @@ package gpu_pkg;
     //
     // These values define the framebuffer resolution.
     //
-    localparam int RENDER_WIDTH  = 640;
-    localparam int RENDER_HEIGHT = 480;
+    /* verilator lint_off UNUSEDPARAM */
+    localparam int RENDER_WIDTH = 320;
+    localparam int RENDER_HEIGHT = 240;
 
     // Total number of pixels in the framebuffer.
-    localparam int PIXEL_COUNT =
-        RENDER_WIDTH * RENDER_HEIGHT;
+    localparam int PIXEL_COUNT = RENDER_WIDTH * RENDER_HEIGHT;
 
 
     // ========================================================================
@@ -46,17 +46,14 @@ package gpu_pkg;
     //
     // For example:
     //
-    //     640 horizontal pixels require 10 bits.
-    //     480 vertical pixels require 9 bits.
+    //     320 horizontal pixels require 9 bits.
+    //     240 vertical pixels require 8 bits.
     //
-    localparam int PIXEL_X_WIDTH =
-        (RENDER_WIDTH > 1) ? $clog2(RENDER_WIDTH) : 1;
+    localparam int PIXEL_X_WIDTH = (RENDER_WIDTH > 1) ? $clog2(RENDER_WIDTH) : 1;
 
-    localparam int PIXEL_Y_WIDTH =
-        (RENDER_HEIGHT > 1) ? $clog2(RENDER_HEIGHT) : 1;
+    localparam int PIXEL_Y_WIDTH = (RENDER_HEIGHT > 1) ? $clog2(RENDER_HEIGHT) : 1;
 
-    localparam int PIXEL_ADDR_WIDTH =
-        (PIXEL_COUNT > 1) ? $clog2(PIXEL_COUNT) : 1;
+    localparam int PIXEL_ADDR_WIDTH = (PIXEL_COUNT > 1) ? $clog2(PIXEL_COUNT) : 1;
 
 
     // Unsigned integer pixel coordinates.
@@ -184,8 +181,7 @@ package gpu_pkg;
     //
     // These coefficients are generated from coordinate differences, so they
     // need one additional bit compared with the original coordinates.
-    localparam int EDGE_AB_WIDTH =
-        COORD_WIDTH + 1;
+    localparam int EDGE_AB_WIDTH = COORD_WIDTH + 1;
 
 
     // Width of the C edge coefficient.
@@ -194,8 +190,7 @@ package gpu_pkg;
     //
     //     C = x0*y1 - x1*y0
     //
-    localparam int EDGE_C_WIDTH =
-        (2 * COORD_WIDTH) + 1;
+    localparam int EDGE_C_WIDTH = (2 * COORD_WIDTH) + 1;
 
 
     // Width of a fully evaluated edge value.
@@ -204,13 +199,12 @@ package gpu_pkg;
     //
     //     A*x + B*y + C
     //
-    localparam int EDGE_VALUE_WIDTH =
-        (2 * (COORD_WIDTH + 1)) + 1;
+    localparam int EDGE_VALUE_WIDTH = (2 * (COORD_WIDTH + 1)) + 1;
 
 
     // Signed edge coefficient types.
     typedef logic signed [EDGE_AB_WIDTH-1:0] edge_ab_t;
-    typedef logic signed [EDGE_C_WIDTH-1:0]  edge_c_t;
+    typedef logic signed [EDGE_C_WIDTH-1:0] edge_c_t;
 
     // Signed result of evaluating an edge equation at a pixel location.
     typedef logic signed [EDGE_VALUE_WIDTH-1:0] edge_value_t;
@@ -364,6 +358,7 @@ package gpu_pkg;
         raster_triangle_t triangle;
 
     } fragment_t;
+    /* verilator lint_on UNUSEDPARAM */
 
 
 endpackage : gpu_pkg

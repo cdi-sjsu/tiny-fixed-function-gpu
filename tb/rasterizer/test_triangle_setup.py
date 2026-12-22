@@ -10,7 +10,7 @@ def q4_4(value):
 
 
 @cocotb.test()
-async def test_triangle_setup(dut):
+async def check_triangle_setup(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
 
     dut.rst_n.value = 0
@@ -85,15 +85,16 @@ async def test_triangle_setup(dut):
 
     print("triangle_setup test passed")
 
-def test_triangle_setup_simulation():
+
+def test_triangle_setup():
     run_simulation(
         SimulationSuite(
             name="triangle_setup",
-            top="triangle_setup_wrapper",
-            test_module="tb.common.test_triangle_setup",
+            top="triangle_setup_tb",
+            test_module="tb.rasterizer.test_triangle_setup",
             sources=(
                 "rtl/rasterizer/triangle_setup.sv",
-                "tb/common/triangle_setup_wrapper.sv",
+                "tb/rasterizer/wrappers/triangle_setup_tb.sv",
             ),
         )
     )

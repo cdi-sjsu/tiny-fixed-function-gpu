@@ -35,10 +35,10 @@ module bbox_walker (
 );
 
     // Width of a screen coordinate.
-    localparam int CW = gpu_pkg::COORD_WIDTH;
+    localparam int CW  = gpu_pkg::COORD_WIDTH;
 
     // Number of fractional bits in a coordinate.
-    localparam int FB = gpu_pkg::COORD_FRAC_BITS;
+    localparam int FB  = gpu_pkg::COORD_FRAC_BITS;
 
     // Width used for evaluated edge values.
     localparam int EVW = gpu_pkg::EDGE_VALUE_WIDTH;
@@ -135,21 +135,17 @@ module bbox_walker (
     //
     // The +8 represents the 0.5-pixel offset to the pixel center.
     //
-    function automatic gpu_pkg::edge_value_t evaluate_edge (
-        input gpu_pkg::edge_ab_t a,
-        input gpu_pkg::edge_ab_t b,
-        input gpu_pkg::edge_c_t  c,
-        input gpu_pkg::pixel_x_t x,
-        input gpu_pkg::pixel_y_t y
-    );
+    function automatic gpu_pkg::edge_value_t evaluate_edge(
+        input gpu_pkg::edge_ab_t a, input gpu_pkg::edge_ab_t b, input gpu_pkg::edge_c_t c,
+        input gpu_pkg::pixel_x_t x, input gpu_pkg::pixel_y_t y);
 
         // Fixed-point pixel-center coordinates.
-        logic signed [CW-1:0] sample_x;
-        logic signed [CW-1:0] sample_y;
+        logic signed [ CW-1:0] sample_x;
+        logic signed [ CW-1:0] sample_y;
 
         // Individual multiplication results.
-        logic signed [2*CW:0] ax;
-        logic signed [2*CW:0] by;
+        logic signed [ 2*CW:0] ax;
+        logic signed [ 2*CW:0] by;
 
         // Sign-extended terms used for the final addition.
         logic signed [EVW-1:0] ax_extended;
@@ -169,26 +165,16 @@ module bbox_walker (
             // Convert the integer pixel coordinates into fixed-point units.
             //
             // With four fractional bits, this multiplies by 16.
-            sample_x =
-                sample_x <<< gpu_pkg::COORD_FRAC_BITS;
+            sample_x = sample_x <<< gpu_pkg::COORD_FRAC_BITS;
 
-            sample_y =
-                sample_y <<< gpu_pkg::COORD_FRAC_BITS;
+            sample_y = sample_y <<< gpu_pkg::COORD_FRAC_BITS;
 
 
             // Add 0.5 so that the edge function is evaluated at the pixel
             // center instead of the pixel's upper-left corner.
-            sample_x =
-                sample_x +
-                gpu_pkg::screen_coord_t'(
-                    1 << (gpu_pkg::COORD_FRAC_BITS - 1)
-                );
+            sample_x = sample_x + gpu_pkg::screen_coord_t'(1 << (gpu_pkg::COORD_FRAC_BITS - 1));
 
-            sample_y =
-                sample_y +
-                gpu_pkg::screen_coord_t'(
-                    1 << (gpu_pkg::COORD_FRAC_BITS - 1)
-                );
+            sample_y = sample_y + gpu_pkg::screen_coord_t'(1 << (gpu_pkg::COORD_FRAC_BITS - 1));
 
 
             // Calculate A*x and B*y.
@@ -200,30 +186,18 @@ module bbox_walker (
             //
             // This prevents width warnings and ensures that signed addition
             // behaves correctly.
-            ax_extended = {
-                {(EVW-(2*CW+1)){ax[2*CW]}},
-                ax
-            };
+            ax_extended = {{(EVW - (2 * CW + 1)) {ax[2*CW]}}, ax};
 
-            by_extended = {
-                {(EVW-(2*CW+1)){by[2*CW]}},
-                by
-            };
+            by_extended = {{(EVW - (2 * CW + 1)) {by[2*CW]}}, by};
 
-            c_extended = {
-                {(EVW-(2*CW+1)){c[2*CW]}},
-                c
-            };
+            c_extended = {{(EVW - (2 * CW + 1)) {c[2*CW]}}, c};
 
 
             // Return:
             //
             //     E(x,y) = A*x + B*y + C
             //
-            evaluate_edge =
-                ax_extended +
-                by_extended +
-                c_extended;
+            evaluate_edge = ax_extended + by_extended + c_extended;
         end
 
     endfunction
@@ -243,23 +217,17 @@ module bbox_walker (
         // =====================================================================
 
         edge_a0_extended = {
-            {(EVW-gpu_pkg::EDGE_AB_WIDTH){
-                setup_reg.edge_a0[gpu_pkg::EDGE_AB_WIDTH-1]
-            }},
+            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_a0[gpu_pkg::EDGE_AB_WIDTH-1]}},
             setup_reg.edge_a0
         };
 
         edge_a1_extended = {
-            {(EVW-gpu_pkg::EDGE_AB_WIDTH){
-                setup_reg.edge_a1[gpu_pkg::EDGE_AB_WIDTH-1]
-            }},
+            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_a1[gpu_pkg::EDGE_AB_WIDTH-1]}},
             setup_reg.edge_a1
         };
 
         edge_a2_extended = {
-            {(EVW-gpu_pkg::EDGE_AB_WIDTH){
-                setup_reg.edge_a2[gpu_pkg::EDGE_AB_WIDTH-1]
-            }},
+            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_a2[gpu_pkg::EDGE_AB_WIDTH-1]}},
             setup_reg.edge_a2
         };
 
@@ -269,23 +237,17 @@ module bbox_walker (
         // =====================================================================
 
         edge_b0_extended = {
-            {(EVW-gpu_pkg::EDGE_AB_WIDTH){
-                setup_reg.edge_b0[gpu_pkg::EDGE_AB_WIDTH-1]
-            }},
+            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_b0[gpu_pkg::EDGE_AB_WIDTH-1]}},
             setup_reg.edge_b0
         };
 
         edge_b1_extended = {
-            {(EVW-gpu_pkg::EDGE_AB_WIDTH){
-                setup_reg.edge_b1[gpu_pkg::EDGE_AB_WIDTH-1]
-            }},
+            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_b1[gpu_pkg::EDGE_AB_WIDTH-1]}},
             setup_reg.edge_b1
         };
 
         edge_b2_extended = {
-            {(EVW-gpu_pkg::EDGE_AB_WIDTH){
-                setup_reg.edge_b2[gpu_pkg::EDGE_AB_WIDTH-1]
-            }},
+            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_b2[gpu_pkg::EDGE_AB_WIDTH-1]}},
             setup_reg.edge_b2
         };
 
@@ -328,7 +290,7 @@ module bbox_walker (
         candidate_next = '0;
 
         // This is a normal pixel candidate, not an end-frame token.
-        candidate_next.end_frame      = 1'b0;
+        candidate_next.end_frame = 1'b0;
         candidate_next.triangle_valid = 1'b1;
 
         // Current pixel coordinate.
@@ -341,18 +303,14 @@ module bbox_walker (
         candidate_next.edge2 = current_edge2;
 
         // Forward the top-left flags to edge_evaluator.
-        candidate_next.edge0_top_left =
-            setup_reg.edge0_top_left;
+        candidate_next.edge0_top_left = setup_reg.edge0_top_left;
 
-        candidate_next.edge1_top_left =
-            setup_reg.edge1_top_left;
+        candidate_next.edge1_top_left = setup_reg.edge1_top_left;
 
-        candidate_next.edge2_top_left =
-            setup_reg.edge2_top_left;
+        candidate_next.edge2_top_left = setup_reg.edge2_top_left;
 
         // Forward the triangle for later interpolation.
-        candidate_next.triangle =
-            setup_reg.triangle;
+        candidate_next.triangle = setup_reg.triangle;
 
 
         // =====================================================================
@@ -362,11 +320,9 @@ module bbox_walker (
         // End-of-frame packets do not represent a pixel.
         end_frame_data = '0;
 
-        end_frame_data.end_frame =
-            1'b1;
+        end_frame_data.end_frame = 1'b1;
 
-        end_frame_data.triangle_valid =
-            1'b0;
+        end_frame_data.triangle_valid = 1'b0;
     end
 
 
@@ -375,25 +331,19 @@ module bbox_walker (
     // ========================================================================
 
     // The walker accepts input only while idle and not holding output.
-    assign input_stream.ready =
-        (state == STATE_IDLE) &&
-        !output_valid;
+    assign input_stream.ready = (state == STATE_IDLE) && !output_valid;
 
     // Output is valid while a candidate is being held.
-    assign output_stream.valid =
-        output_valid;
+    assign output_stream.valid = output_valid;
 
     // Drive the output interface with the registered candidate.
-    assign output_stream.data =
-        output_data;
+    assign output_stream.data = output_data;
 
     // The walker is busy while:
     //
     // - It is processing a triangle, or
     // - It is holding an output candidate.
-    assign busy =
-        (state != STATE_IDLE) ||
-        output_valid;
+    assign busy = (state != STATE_IDLE) || output_valid;
 
 
     // ========================================================================
@@ -409,7 +359,7 @@ module bbox_walker (
             state <= STATE_IDLE;
 
             output_valid <= 1'b0;
-            output_data  <= '0;
+            output_data <= '0;
 
             setup_reg <= '0;
 
@@ -423,9 +373,7 @@ module bbox_walker (
             current_edge0 <= '0;
             current_edge1 <= '0;
             current_edge2 <= '0;
-        end
-
-        else begin
+        end else begin
             unique case (state)
 
 
@@ -440,8 +388,7 @@ module bbox_walker (
 
                     // A new setup packet is accepted when both valid and ready
                     // are asserted.
-                    if (input_stream.valid &&
-                        input_stream.ready) begin
+                    if (input_stream.valid && input_stream.ready) begin
 
 
                         // -----------------------------------------------------
@@ -454,27 +401,21 @@ module bbox_walker (
                             output_data  <= end_frame_data;
                             output_valid <= 1'b1;
                             state        <= STATE_OUTPUT;
-                        end
-
-
-                        // -----------------------------------------------------
-                        // Invalid triangle
-                        // -----------------------------------------------------
-                        //
-                        // Degenerate or off-screen triangles are ignored.
-                        //
+                        end  // -----------------------------------------------------
+                             // Invalid triangle
+                             // -----------------------------------------------------
+                             //
+                             // Degenerate or off-screen triangles are ignored.
+                             //
                         else if (!input_data.triangle_valid) begin
                             state <= STATE_IDLE;
-                        end
-
-
-                        // -----------------------------------------------------
-                        // Valid triangle
-                        // -----------------------------------------------------
-                        //
-                        // Load the triangle setup information and initialize
-                        // the walker at the top-left corner of the bounding box.
-                        //
+                        end  // -----------------------------------------------------
+                             // Valid triangle
+                             // -----------------------------------------------------
+                             //
+                             // Load the triangle setup information and initialize
+                             // the walker at the top-left corner of the bounding box.
+                             //
                         else begin
                             setup_reg <= input_data;
 
@@ -552,7 +493,7 @@ module bbox_walker (
                 // register.
                 //
                 STATE_GENERATE: begin
-                    output_data  <= candidate_next;
+                    output_data <= candidate_next;
                     output_valid <= 1'b1;
 
                     // Move to STATE_OUTPUT so the candidate remains stable
@@ -568,8 +509,7 @@ module bbox_walker (
                 // Wait until edge_evaluator accepts the current candidate.
                 //
                 STATE_OUTPUT: begin
-                    if (output_valid &&
-                        output_stream.ready) begin
+                    if (output_valid && output_stream.ready) begin
 
                         // The current output has been consumed.
                         output_valid <= 1'b0;
@@ -580,50 +520,38 @@ module bbox_walker (
                         // -----------------------------------------------------
                         if (output_data.end_frame) begin
                             state <= STATE_IDLE;
-                        end
-
-
-                        // -----------------------------------------------------
-                        // Last pixel of the bounding box
-                        // -----------------------------------------------------
+                        end  // -----------------------------------------------------
+                             // Last pixel of the bounding box
+                             // -----------------------------------------------------
                         else if ((current_x == setup_reg.max_x) &&
                                  (current_y == setup_reg.max_y)) begin
                             state <= STATE_IDLE;
-                        end
-
-
-                        // -----------------------------------------------------
-                        // Move right by one pixel
-                        // -----------------------------------------------------
-                        //
-                        // X increases while the walker is within the current
-                        // row.
-                        //
+                        end  // -----------------------------------------------------
+                             // Move right by one pixel
+                             // -----------------------------------------------------
+                             //
+                             // X increases while the walker is within the current
+                             // row.
+                             //
                         else if (current_x < setup_reg.max_x) begin
                             current_x <= current_x + 1'b1;
 
                             // Moving right changes each edge by A*pixel_step.
-                            current_edge0 <=
-                                current_edge0 + step_x0;
+                            current_edge0 <= current_edge0 + step_x0;
 
-                            current_edge1 <=
-                                current_edge1 + step_x1;
+                            current_edge1 <= current_edge1 + step_x1;
 
-                            current_edge2 <=
-                                current_edge2 + step_x2;
+                            current_edge2 <= current_edge2 + step_x2;
 
                             // Generate the next candidate.
                             state <= STATE_GENERATE;
-                        end
-
-
-                        // -----------------------------------------------------
-                        // Move to the next row
-                        // -----------------------------------------------------
-                        //
-                        // When the right edge of the bounding box is reached,
-                        // return to min_x and increment Y.
-                        //
+                        end  // -----------------------------------------------------
+                             // Move to the next row
+                             // -----------------------------------------------------
+                             //
+                             // When the right edge of the bounding box is reached,
+                             // return to min_x and increment Y.
+                             //
                         else begin
                             current_x <= setup_reg.min_x;
                             current_y <= current_y + 1'b1;

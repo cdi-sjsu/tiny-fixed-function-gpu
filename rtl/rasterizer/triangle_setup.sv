@@ -127,8 +127,7 @@ module triangle_setup (
     // 2. The current output is being consumed this cycle.
     //
     // This creates a one-entry output buffer.
-    assign input_stream.ready =
-        !output_valid || output_stream.ready;
+    assign input_stream.ready = !output_valid || output_stream.ready;
 
     // The output is valid whenever the output register contains a result.
     assign output_stream.valid = output_valid;
@@ -142,7 +141,7 @@ module triangle_setup (
     // Combinational triangle setup logic
     // This block calculates the next setup result from the current input.
     // The result is stored in output_data on the next rising clock edge.
-    
+
     always_comb begin
 
         // Default all output fields to zero.
@@ -164,7 +163,7 @@ module triangle_setup (
 
         cross1 = '0;
         cross2 = '0;
-        area   = '0;
+        area = '0;
 
         edge_dx0 = '0;
         edge_dy0 = '0;
@@ -212,16 +211,16 @@ module triangle_setup (
         if (!input_data.end_frame) begin
 
             // Calculate the signed double area
-            dx01 = $signed(v1.x) - $signed(v0.x);
-            dy01 = $signed(v1.y) - $signed(v0.y);
+            dx01   = $signed(v1.x) - $signed(v0.x);
+            dy01   = $signed(v1.y) - $signed(v0.y);
 
-            dx02 = $signed(v2.x) - $signed(v0.x);
-            dy02 = $signed(v2.y) - $signed(v0.y);
+            dx02   = $signed(v2.x) - $signed(v0.x);
+            dy02   = $signed(v2.y) - $signed(v0.y);
 
             cross1 = dx01 * dy02;
             cross2 = dy01 * dx02;
 
-            area = cross1 - cross2;
+            area   = cross1 - cross2;
 
             // Normalize triangle winding
             // If the area is negative, swap v1 and v2.
@@ -243,31 +242,31 @@ module triangle_setup (
             edge_dy0 = $signed(v2.y) - $signed(v1.y);
 
             edge_a0 = -edge_dy0;
-            edge_b0 =  edge_dx0;
+            edge_b0 = edge_dx0;
 
             product0 = $signed(v1.x) * $signed(v2.y);
             product1 = $signed(v2.x) * $signed(v1.y);
 
             // Calculate edge 1
             // Edge 1 goes from v2 to v0.
-            
+
             edge_dx1 = $signed(v0.x) - $signed(v2.x);
             edge_dy1 = $signed(v0.y) - $signed(v2.y);
 
             edge_a1 = -edge_dy1;
-            edge_b1 =  edge_dx1;
+            edge_b1 = edge_dx1;
 
             product2 = $signed(v2.x) * $signed(v0.y);
             product3 = $signed(v0.x) * $signed(v2.y);
 
             // Calculate edge 2
             // Edge 2 goes from v0 to v1.
-            
+
             edge_dx2 = $signed(v1.x) - $signed(v0.x);
             edge_dy2 = $signed(v1.y) - $signed(v0.y);
 
             edge_a2 = -edge_dy2;
-            edge_b2 =  edge_dx2;
+            edge_b2 = edge_dx2;
 
             product4 = $signed(v0.x) * $signed(v1.y);
             product5 = $signed(v1.x) * $signed(v0.y);
@@ -296,17 +295,11 @@ module triangle_setup (
             // In screen coordinates:
             // - X increases to the right.
             // - Y increases downward.
-            setup_next.edge0_top_left =
-                (edge_dy0 < 0) ||
-                ((edge_dy0 == 0) && (edge_dx0 > 0));
+            setup_next.edge0_top_left = (edge_dy0 < 0) || ((edge_dy0 == 0) && (edge_dx0 > 0));
 
-            setup_next.edge1_top_left =
-                (edge_dy1 < 0) ||
-                ((edge_dy1 == 0) && (edge_dx1 > 0));
+            setup_next.edge1_top_left = (edge_dy1 < 0) || ((edge_dy1 == 0) && (edge_dx1 > 0));
 
-            setup_next.edge2_top_left =
-                (edge_dy2 < 0) ||
-                ((edge_dy2 == 0) && (edge_dx2 > 0));
+            setup_next.edge2_top_left = (edge_dy2 < 0) || ((edge_dy2 == 0) && (edge_dx2 > 0));
 
             // Forward the normalized triangle
 
@@ -327,40 +320,22 @@ module triangle_setup (
             // The sign extension expands each coordinate to 32 bits before
             // shifting so negative coordinates remain negative.
 
-            x0_pixel = $signed({
-                {(32-CW){v0.x[CW-1]}},
-                v0.x
-            });
+            x0_pixel = $signed({{(32 - CW) {v0.x[CW-1]}}, v0.x});
             x0_pixel = x0_pixel >>> gpu_pkg::COORD_FRAC_BITS;
 
-            x1_pixel = $signed({
-                {(32-CW){v1.x[CW-1]}},
-                v1.x
-            });
+            x1_pixel = $signed({{(32 - CW) {v1.x[CW-1]}}, v1.x});
             x1_pixel = x1_pixel >>> gpu_pkg::COORD_FRAC_BITS;
 
-            x2_pixel = $signed({
-                {(32-CW){v2.x[CW-1]}},
-                v2.x
-            });
+            x2_pixel = $signed({{(32 - CW) {v2.x[CW-1]}}, v2.x});
             x2_pixel = x2_pixel >>> gpu_pkg::COORD_FRAC_BITS;
 
-            y0_pixel = $signed({
-                {(32-CW){v0.y[CW-1]}},
-                v0.y
-            });
+            y0_pixel = $signed({{(32 - CW) {v0.y[CW-1]}}, v0.y});
             y0_pixel = y0_pixel >>> gpu_pkg::COORD_FRAC_BITS;
 
-            y1_pixel = $signed({
-                {(32-CW){v1.y[CW-1]}},
-                v1.y
-            });
+            y1_pixel = $signed({{(32 - CW) {v1.y[CW-1]}}, v1.y});
             y1_pixel = y1_pixel >>> gpu_pkg::COORD_FRAC_BITS;
 
-            y2_pixel = $signed({
-                {(32-CW){v2.y[CW-1]}},
-                v2.y
-            });
+            y2_pixel = $signed({{(32 - CW) {v2.y[CW-1]}}, v2.y});
             y2_pixel = y2_pixel >>> gpu_pkg::COORD_FRAC_BITS;
 
             // Calculate the unclipped bounding box
@@ -368,41 +343,33 @@ module triangle_setup (
             // Minimum X.
             min_x_pixel = x0_pixel;
 
-            if (x1_pixel < min_x_pixel)
-                min_x_pixel = x1_pixel;
+            if (x1_pixel < min_x_pixel) min_x_pixel = x1_pixel;
 
-            if (x2_pixel < min_x_pixel)
-                min_x_pixel = x2_pixel;
+            if (x2_pixel < min_x_pixel) min_x_pixel = x2_pixel;
 
 
             // Maximum X.
             max_x_pixel = x0_pixel;
 
-            if (x1_pixel > max_x_pixel)
-                max_x_pixel = x1_pixel;
+            if (x1_pixel > max_x_pixel) max_x_pixel = x1_pixel;
 
-            if (x2_pixel > max_x_pixel)
-                max_x_pixel = x2_pixel;
+            if (x2_pixel > max_x_pixel) max_x_pixel = x2_pixel;
 
 
             // Minimum Y.
             min_y_pixel = y0_pixel;
 
-            if (y1_pixel < min_y_pixel)
-                min_y_pixel = y1_pixel;
+            if (y1_pixel < min_y_pixel) min_y_pixel = y1_pixel;
 
-            if (y2_pixel < min_y_pixel)
-                min_y_pixel = y2_pixel;
+            if (y2_pixel < min_y_pixel) min_y_pixel = y2_pixel;
 
 
             // Maximum Y.
             max_y_pixel = y0_pixel;
 
-            if (y1_pixel > max_y_pixel)
-                max_y_pixel = y1_pixel;
+            if (y1_pixel > max_y_pixel) max_y_pixel = y1_pixel;
 
-            if (y2_pixel > max_y_pixel)
-                max_y_pixel = y2_pixel;
+            if (y2_pixel > max_y_pixel) max_y_pixel = y2_pixel;
 
             // Clip the bounding box to the screen
             // A triangle is usable if:
@@ -417,41 +384,25 @@ module triangle_setup (
 
 
                 // Clamp minimum X to zero.
-                if (min_x_pixel < 0)
-                    setup_next.min_x = '0;
-                else
-                    setup_next.min_x =
-                        gpu_pkg::pixel_x_t'(min_x_pixel);
+                if (min_x_pixel < 0) setup_next.min_x = '0;
+                else setup_next.min_x = gpu_pkg::pixel_x_t'(min_x_pixel);
 
 
                 // Clamp maximum X to the last screen column.
                 if (max_x_pixel >= gpu_pkg::RENDER_WIDTH)
-                    setup_next.max_x =
-                        gpu_pkg::pixel_x_t'(
-                            gpu_pkg::RENDER_WIDTH - 1
-                        );
-                else
-                    setup_next.max_x =
-                        gpu_pkg::pixel_x_t'(max_x_pixel);
+                    setup_next.max_x = gpu_pkg::pixel_x_t'(gpu_pkg::RENDER_WIDTH - 1);
+                else setup_next.max_x = gpu_pkg::pixel_x_t'(max_x_pixel);
 
 
                 // Clamp minimum Y to zero.
-                if (min_y_pixel < 0)
-                    setup_next.min_y = '0;
-                else
-                    setup_next.min_y =
-                        gpu_pkg::pixel_y_t'(min_y_pixel);
+                if (min_y_pixel < 0) setup_next.min_y = '0;
+                else setup_next.min_y = gpu_pkg::pixel_y_t'(min_y_pixel);
 
 
                 // Clamp maximum Y to the last screen row.
                 if (max_y_pixel >= gpu_pkg::RENDER_HEIGHT)
-                    setup_next.max_y =
-                        gpu_pkg::pixel_y_t'(
-                            gpu_pkg::RENDER_HEIGHT - 1
-                        );
-                else
-                    setup_next.max_y =
-                        gpu_pkg::pixel_y_t'(max_y_pixel);
+                    setup_next.max_y = gpu_pkg::pixel_y_t'(gpu_pkg::RENDER_HEIGHT - 1);
+                else setup_next.max_y = gpu_pkg::pixel_y_t'(max_y_pixel);
 
 
                 // Make sure the clipped bounds are still valid.
@@ -473,22 +424,16 @@ module triangle_setup (
         if (!rst_n) begin
             output_valid <= 1'b0;
             output_data  <= '0;
-        end
-
-        else begin
+        end else begin
 
             // Input transfer occurred.
-            if (input_stream.valid &&
-                input_stream.ready) begin
+            if (input_stream.valid && input_stream.ready) begin
 
                 // Store the combinational setup result.
                 output_data  <= setup_next;
                 output_valid <= 1'b1;
-            end
-
-            // Output transfer occurred without a replacement input.
-            else if (output_valid &&
-                     output_stream.ready) begin
+            end  // Output transfer occurred without a replacement input.
+            else if (output_valid && output_stream.ready) begin
 
                 output_valid <= 1'b0;
             end
