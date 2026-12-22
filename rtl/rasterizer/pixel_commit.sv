@@ -43,8 +43,6 @@ module pixel_commit (
     import rasterizer_pkg::*;
 
     localparam pixel_addr_t ROW_STRIDE = pixel_addr_t'(RENDER_WIDTH);
-    localparam pixel_x_t X_LIMIT = pixel_x_t'(RENDER_WIDTH);
-    localparam pixel_y_t Y_LIMIT = pixel_y_t'(RENDER_HEIGHT);
 
     // States:
     //   S_IDLE      - waiting for a fragment
@@ -81,7 +79,7 @@ module pixel_commit (
     logic writes_finished;
 
     assign incoming = fragment_t'(input_stream.data);
-    assign in_bounds = (incoming.x < X_LIMIT) && (incoming.y < Y_LIMIT);
+    assign in_bounds = (int'(incoming.x) < RENDER_WIDTH) && (int'(incoming.y) < RENDER_HEIGHT);
     assign take_fragment = input_stream.valid && input_stream.ready;
     // Depth test: smaller is closer
     assign depth_pass = saved_z < depth_read.data;
@@ -95,11 +93,11 @@ module pixel_commit (
 
     assign depth_write.request_valid = rst_n && (state == S_WRITE) && !depth_accepted;
     assign depth_write.data = depth_write_t'{address: address, depth: saved_z};
-    assign depth_write.done_ready = (state == S_WRITE) && !depth_done;
+    assign depth_write.done_ready = rst_n && (state == S_WRITE) && !depth_done;
 
     assign color_write.request_valid = rst_n && (state == S_WRITE) && !color_accepted;
     assign color_write.data = color_write_t'{address: address, color: saved_color};
-    assign color_write.done_ready = (state == S_WRITE) && !color_done;
+    assign color_write.done_ready = rst_n && (state == S_WRITE) && !color_done;
 
     assign depth_accept_now = depth_write.request_valid && depth_write.request_ready;
     assign color_accept_now = color_write.request_valid && color_write.request_ready;
@@ -121,7 +119,7 @@ module pixel_commit (
             depth_done <= 1'b0;
             color_done <= 1'b0;
         end else begin
-            case (state)
+            unique case (state)
                 S_IDLE: begin
                     if (take_fragment) begin
                         saved_z <= incoming.z;
