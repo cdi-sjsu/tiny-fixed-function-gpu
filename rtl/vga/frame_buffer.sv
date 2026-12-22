@@ -16,6 +16,8 @@ module frame_buffer #(
     output logic frame_done_ready   //! Ready to swap front and back buffers.
 );
 
+    localparam int ADDR_WIDTH = $clog2(PIXEL_COUNT);
+
     (* ram_style = "block" *)
     gpu_pkg::rgb444_t back[0:PIXEL_COUNT-1];
     (* ram_style = "block" *)
@@ -37,6 +39,8 @@ module frame_buffer #(
 
     // BUFFER SWAP
 
+    assign frame_done_ready = rst_n && !frame_buffer_write.request_valid && !write_valid;
+
     always_ff @(posedge clk) begin
         if (!rst_n) begin
             front_sel <= 1'b0;
@@ -57,8 +61,8 @@ module frame_buffer #(
     // Read memory only when a request is accepted.
     always_ff @(posedge clk) begin
         if (read_fire) begin
-            back_rdata  <= back[frame_buffer_read.address];
-            front_rdata <= front[frame_buffer_read.address];
+            back_rdata  <= back[frame_buffer_read.address[ADDR_WIDTH-1:0]];
+            front_rdata <= front[frame_buffer_read.address[ADDR_WIDTH-1:0]];
             read_sel_q  <= front_sel;
         end
     end
@@ -83,13 +87,13 @@ module frame_buffer #(
     // Commit the write to whichever buffer is currently the back buffer.
     always_ff @(posedge clk) begin
         if (write_fire && front_sel) begin
-            back[frame_buffer_write.data.address] <= frame_buffer_write.data.color;
+            back[frame_buffer_write.data.address[ADDR_WIDTH-1:0]] <= frame_buffer_write.data.color;
         end
     end
 
     always_ff @(posedge clk) begin
         if (write_fire && !front_sel) begin
-            front[frame_buffer_write.data.address] <= frame_buffer_write.data.color;
+            front[frame_buffer_write.data.address[ADDR_WIDTH-1:0]] <= frame_buffer_write.data.color;
         end
     end
 
