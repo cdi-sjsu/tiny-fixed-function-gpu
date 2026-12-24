@@ -44,17 +44,17 @@ module clipping_controller
     logic core_tri1_valid;
     logic core_tri2_valid;
 
-    logic signed [31:0] core_tri1_x_norm [0:2];
-    logic signed [31:0] core_tri1_y_norm [0:2];
-    logic signed [31:0] core_tri1_z_norm [0:2];
-    logic [31:0] core_tri1_inv_w  [0:2];
-    logic [11:0] core_tri1_color  [0:2];
+    logic signed [31:0] core_tri1_x_norm[0:2];
+    logic signed [31:0] core_tri1_y_norm[0:2];
+    logic signed [31:0] core_tri1_z_norm[0:2];
+    logic [31:0] core_tri1_inv_w[0:2];
+    logic [11:0] core_tri1_color[0:2];
 
-    logic signed [31:0] core_tri2_x_norm [0:2];
-    logic signed [31:0] core_tri2_y_norm [0:2];
-    logic signed [31:0] core_tri2_z_norm [0:2];
-    logic [31:0] core_tri2_inv_w  [0:2];
-    logic [11:0] core_tri2_color  [0:2];
+    logic signed [31:0] core_tri2_x_norm[0:2];
+    logic signed [31:0] core_tri2_y_norm[0:2];
+    logic signed [31:0] core_tri2_z_norm[0:2];
+    logic [31:0] core_tri2_inv_w[0:2];
+    logic [11:0] core_tri2_color[0:2];
 
     assign busy = (state != STATE_IDLE);
 
@@ -64,9 +64,10 @@ module clipping_controller
 
     assign triangle_out.data = (state == STATE_SEND_TRI2) ? triangle_2_reg : triangle_1_reg;
 
-  function automatic gpu_pkg::screen_coord_t normalize_to_screen_x( input logic signed [31:0] value );
+    function automatic gpu_pkg::screen_coord_t normalize_to_screen_x(
+        input logic signed [31:0] value);
 
-    logic signed [63:0] result;
+        logic signed [63:0] result;
 
         begin
             result = 64'($signed(value));
@@ -80,10 +81,8 @@ module clipping_controller
         end
     endfunction
 
-    function automatic gpu_pkg::screen_coord_t
-        normalize_to_screen_y(
-            input logic signed [31:0] value
-        );
+    function automatic gpu_pkg::screen_coord_t normalize_to_screen_y(
+        input logic signed [31:0] value);
 
         logic signed [63:0] result;
 
@@ -99,17 +98,13 @@ module clipping_controller
         end
     endfunction
 
-    function automatic gpu_pkg::depth_t
-        normalize_to_depth(
-            input logic signed [31:0] value
-        );
+    function automatic gpu_pkg::depth_t normalize_to_depth(input logic signed [31:0] value);
 
         logic signed [63:0] result;
         logic signed [63:0] maximum_depth;
 
         begin
-            maximum_depth =
-                (64'sd1 << gpu_pkg::DEPTH_WIDTH) - 64'sd2;
+            maximum_depth = (64'sd1 << gpu_pkg::DEPTH_WIDTH) - 64'sd2;
 
             result = 64'($signed(value)) * maximum_depth;
 
@@ -117,11 +112,9 @@ module clipping_controller
 
             if (result < 0) begin
                 normalize_to_depth = '0;
-            end
-            else if (result > maximum_depth) begin
+            end else if (result > maximum_depth) begin
                 normalize_to_depth = gpu_pkg::depth_t'(maximum_depth);
-            end
-            else begin
+            end else begin
                 normalize_to_depth = gpu_pkg::depth_t'(result);
             end
         end
@@ -152,7 +145,7 @@ module clipping_controller
 
         triangle_1_next.v2.y = normalize_to_screen_y(core_tri1_y_norm[2]);
 
-        triangle_1_next.v2.z =  normalize_to_depth(core_tri1_z_norm[2]);
+        triangle_1_next.v2.z = normalize_to_depth(core_tri1_z_norm[2]);
 
         triangle_1_next.v2.inv_w = core_tri1_inv_w[2];
         triangle_1_next.v2.color = core_tri1_color[2];
@@ -189,12 +182,20 @@ module clipping_controller
         triangle_2_next.v2.color = core_tri2_color[2];
     end
 
+    /* verilator lint_off PINCONNECTEMPTY */
     clipping_core u_clipping_core (
-        .clock(clock), .reset(reset), .start_cut(start_cut),
+        .clock(clock),
+        .reset(reset),
+        .start_cut(start_cut),
         .start_norm(state == STATE_START_NORM),
-        .cut_busy(cut_busy), .cut_valid(cut_valid),
-        .norm_busy(norm_busy), .norm_valid(norm_valid),
-        .near_cross(near_cross), .reject(), .guard_fail(), .send(),
+        .cut_busy(cut_busy),
+        .cut_valid(cut_valid),
+        .norm_busy(norm_busy),
+        .norm_valid(norm_valid),
+        .near_cross(near_cross),
+        .reject(),
+        .guard_fail(),
+        .send(),
         .v0_x(input_triangle.vector_1.x),
         .v0_y(input_triangle.vector_1.y),
         .v0_z(input_triangle.vector_1.z),
@@ -218,41 +219,42 @@ module clipping_controller
         .tri1_v0_x_norm(core_tri1_x_norm[0]),
         .tri1_v0_y_norm(core_tri1_y_norm[0]),
         .tri1_v0_z_norm(core_tri1_z_norm[0]),
-        .tri1_v0_inv_w(core_tri1_inv_w[0]),
-        .tri1_v0_color(core_tri1_color[0]),
+        .tri1_v0_inv_w (core_tri1_inv_w[0]),
+        .tri1_v0_color (core_tri1_color[0]),
 
         .tri1_v1_x_norm(core_tri1_x_norm[1]),
         .tri1_v1_y_norm(core_tri1_y_norm[1]),
         .tri1_v1_z_norm(core_tri1_z_norm[1]),
-        .tri1_v1_inv_w(core_tri1_inv_w[1]),
-        .tri1_v1_color(core_tri1_color[1]),
+        .tri1_v1_inv_w (core_tri1_inv_w[1]),
+        .tri1_v1_color (core_tri1_color[1]),
 
         .tri1_v2_x_norm(core_tri1_x_norm[2]),
         .tri1_v2_y_norm(core_tri1_y_norm[2]),
         .tri1_v2_z_norm(core_tri1_z_norm[2]),
-        .tri1_v2_inv_w(core_tri1_inv_w[2]),
-        .tri1_v2_color(core_tri1_color[2]),
+        .tri1_v2_inv_w (core_tri1_inv_w[2]),
+        .tri1_v2_color (core_tri1_color[2]),
 
         .tri2_valid(core_tri2_valid),
 
         .tri2_v0_x_norm(core_tri2_x_norm[0]),
         .tri2_v0_y_norm(core_tri2_y_norm[0]),
         .tri2_v0_z_norm(core_tri2_z_norm[0]),
-        .tri2_v0_inv_w(core_tri2_inv_w[0]),
-        .tri2_v0_color(core_tri2_color[0]),
+        .tri2_v0_inv_w (core_tri2_inv_w[0]),
+        .tri2_v0_color (core_tri2_color[0]),
 
         .tri2_v1_x_norm(core_tri2_x_norm[1]),
         .tri2_v1_y_norm(core_tri2_y_norm[1]),
         .tri2_v1_z_norm(core_tri2_z_norm[1]),
-        .tri2_v1_inv_w(core_tri2_inv_w[1]),
-        .tri2_v1_color(core_tri2_color[1]),
+        .tri2_v1_inv_w (core_tri2_inv_w[1]),
+        .tri2_v1_color (core_tri2_color[1]),
 
         .tri2_v2_x_norm(core_tri2_x_norm[2]),
         .tri2_v2_y_norm(core_tri2_y_norm[2]),
         .tri2_v2_z_norm(core_tri2_z_norm[2]),
-        .tri2_v2_inv_w(core_tri2_inv_w[2]),
-        .tri2_v2_color(core_tri2_color[2])
+        .tri2_v2_inv_w (core_tri2_inv_w[2]),
+        .tri2_v2_color (core_tri2_color[2])
     );
+    /* verilator lint_on PINCONNECTEMPTY */
 
     always_ff @(posedge clock) begin
         if (reset) begin
@@ -262,8 +264,7 @@ module clipping_controller
             input_triangle <= '0;
             triangle_1_reg <= '0;
             triangle_2_reg <= '0;
-        end
-        else begin
+        end else begin
             case (state)
 
                 STATE_IDLE: begin
@@ -297,21 +298,18 @@ module clipping_controller
                 end
 
                 STATE_SEND_TRI1: begin
-                    if (triangle_out.valid &&
-                        triangle_out.ready) begin
+                    if (triangle_out.valid && triangle_out.ready) begin
 
                         if (second_pending) begin
                             state <= STATE_SEND_TRI2;
-                        end
-                        else begin
+                        end else begin
                             state <= STATE_IDLE;
                         end
                     end
                 end
 
                 STATE_SEND_TRI2: begin
-                    if (triangle_out.valid &&
-                        triangle_out.ready) begin
+                    if (triangle_out.valid && triangle_out.ready) begin
 
                         state <= STATE_IDLE;
                     end

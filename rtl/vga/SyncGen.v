@@ -27,41 +27,45 @@
 module SyncGen #(
     // Width of counters
     parameter WIDTH = 10,
-    
+
     // Horizontal timing parameters
-    parameter HSYNC_ON = 655,
-    parameter HSYNC_OFF = 751,
-    parameter HBLANK_ON = 639,
+    parameter HSYNC_ON   = 655,
+    parameter HSYNC_OFF  = 751,
+    parameter HBLANK_ON  = 639,
     parameter HBLANK_OFF = 799,
-    
+
     // Vertical timing parameters
-    parameter VSYNC_ON = 489,
-    parameter VSYNC_OFF = 491,
-    parameter VBLANK_ON = 479,
+    parameter VSYNC_ON   = 489,
+    parameter VSYNC_OFF  = 491,
+    parameter VBLANK_ON  = 479,
     parameter VBLANK_OFF = 520
-)
-(
-    input wire clk, rst,
-    output reg [WIDTH-1:0] hcount, vcount,
-    output reg hsync, vsync, hblank, vblank,
+) (
+    input wire clk,
+    rst,
+    output reg [WIDTH-1:0] hcount,
+    vcount,
+    output reg hsync,
+    vsync,
+    hblank,
+    vblank,
     output reg active_video,
     output reg frame_start
-    
+
 );
     // adding explicit declarations for the timing event wires.
-wire hsync_on, hsync_off, hblank_on, hblank_off;
-wire vsync_on, vsync_off, vblank_on, vblank_off;
+    wire hsync_on, hsync_off, hblank_on, hblank_off;
+    wire vsync_on, vsync_off, vblank_on, vblank_off;
 
 
-    assign hsync_on = (hcount == HSYNC_ON);
-    assign hsync_off = (hcount == HSYNC_OFF);
-    assign hblank_on = (hcount == HBLANK_ON);
+    assign hsync_on   = (hcount == HSYNC_ON);
+    assign hsync_off  = (hcount == HSYNC_OFF);
+    assign hblank_on  = (hcount == HBLANK_ON);
     assign hblank_off = (hcount == HBLANK_OFF);
-    assign vsync_on = (vcount == VSYNC_ON);
-    assign vsync_off = (vcount == VSYNC_OFF);
-    assign vblank_on = (vcount == VBLANK_ON);
+    assign vsync_on   = (vcount == VSYNC_ON);
+    assign vsync_off  = (vcount == VSYNC_OFF);
+    assign vblank_on  = (vcount == VBLANK_ON);
     assign vblank_off = (vcount == VBLANK_OFF);
-    
+
     initial begin
         hcount = {WIDTH{1'b0}};
         vcount = {WIDTH{1'b0}};
@@ -69,85 +73,62 @@ wire vsync_on, vsync_off, vblank_on, vblank_off;
         hblank = 1'b0;
         vsync = 1'b1;
         vblank = 1'b0;
-        active_video = 1'b0;  
-        frame_start  = 1'b0;   
+        active_video = 1'b0;
+        frame_start = 1'b0;
     end
-    
+
     // Horizontal counter
     always @(posedge clk or negedge rst) begin
-        if(!rst)
-            hcount <= {WIDTH{1'b0}};
-        else if (hcount <= HBLANK_OFF - 1)
-            hcount <= hcount + 1;
-        else
-            hcount <= {WIDTH{1'b0}};
+        if (!rst) hcount <= {WIDTH{1'b0}};
+        else if (hcount <= HBLANK_OFF - 1) hcount <= hcount + 1;
+        else hcount <= {WIDTH{1'b0}};
     end
-    
+
     // Horizontal Sync
     always @(posedge clk or negedge rst) begin
-        if(!rst)
-            hsync <= 1'b1;
-        else if (hsync_on)
-            hsync <= 1'b0;
-        else if (hsync_off)
-            hsync <= 1'b1;
-        else
-            hsync <= hsync;
+        if (!rst) hsync <= 1'b1;
+        else if (hsync_on) hsync <= 1'b0;
+        else if (hsync_off) hsync <= 1'b1;
+        else hsync <= hsync;
     end
-    
+
     // Horizontal Blank
     always @(posedge clk or negedge rst) begin
-        if(!rst)
-            hblank <= 1'b0;
-        else if (hblank_on)
-            hblank <= 1'b1;
-        else if (hblank_off)
-            hblank <= 1'b0;
-        else
-            hblank <= hblank;
+        if (!rst) hblank <= 1'b0;
+        else if (hblank_on) hblank <= 1'b1;
+        else if (hblank_off) hblank <= 1'b0;
+        else hblank <= hblank;
     end
 
     // Vertical counter
     always @(posedge clk or negedge rst) begin
-        if(!rst)
-            vcount <= {WIDTH{1'b0}};
+        if (!rst) vcount <= {WIDTH{1'b0}};
         else if (hsync_on) begin
-            if(vcount <= VBLANK_OFF - 1)
-                vcount <= vcount + 1;
-            else
-                vcount <= {WIDTH{1'b0}};
-        end else
-            vcount <= vcount;
+            if (vcount <= VBLANK_OFF - 1) vcount <= vcount + 1;
+            else vcount <= {WIDTH{1'b0}};
+        end else vcount <= vcount;
     end
-    
+
     // Vertical Sync
     always @(posedge clk or negedge rst) begin
-        if(!rst)
-            vsync <= 1'b1;
-        else if (vsync_on)
-            vsync <= 1'b0;
-        else if (vsync_off)
-            vsync <= 1'b1;
-        else
-            vsync <= vsync;
+        if (!rst) vsync <= 1'b1;
+        else if (vsync_on) vsync <= 1'b0;
+        else if (vsync_off) vsync <= 1'b1;
+        else vsync <= vsync;
     end
-    
+
     // Vertical Blank
     always @(posedge clk or negedge rst) begin
-        if(!rst)
-            vblank <= 1'b0;
-        else if (vblank_on)
-            vblank <= 1'b1;
-        else if (vblank_off)
-            vblank <= 1'b0;
-        else
-            vblank <= vblank;
+        if (!rst) vblank <= 1'b0;
+        else if (vblank_on) vblank <= 1'b1;
+        else if (vblank_off) vblank <= 1'b0;
+        else vblank <= vblank;
     end
     // active_video and frame_start
     always @(posedge clk or negedge rst) begin
         if (!rst) begin
-            active_video <= 1'b0; // makes sure screen is black during reset
-            frame_start  <= 1'b0; // guarantees frame_start to be 0 on reset
+            active_video <= 1'b0;  // makes sure screen is black during reset
+            frame_start  <= 1'b0;  // guarantees frame_start to be 0 on reset
         end else begin
             active_video <= (hcount <= HBLANK_ON) && (vcount <= VBLANK_ON);  // if hcount and vcount are on visible pixels, tell pixel logic to output color
             frame_start  <= (hcount == 0) && (vcount == VBLANK_ON + 1);      // one-clock pulse right after last visible row: visible frame just finished, 

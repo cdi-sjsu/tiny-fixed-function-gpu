@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module clip_decide (
     input  logic [9:0] oc0,
     input  logic [9:0] oc1,

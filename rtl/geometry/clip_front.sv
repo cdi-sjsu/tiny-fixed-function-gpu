@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module clip_front (
 
     input logic signed [31:0] x0,

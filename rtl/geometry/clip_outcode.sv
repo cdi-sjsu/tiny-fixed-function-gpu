@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module clip_outcode (
     input  logic signed [31:0] x,
     input  logic signed [31:0] y,
