@@ -28,34 +28,34 @@ module triangle_setup_tb (
     output logic setup_valid,
     input  logic setup_ready,
 
-    output logic setup_triangle_valid,
+    output logic setup_empty,
     output logic setup_end_frame,
 
-    output logic [gpu_pkg::PIXEL_X_WIDTH-1:0] setup_min_x,
-    output logic [gpu_pkg::PIXEL_X_WIDTH-1:0] setup_max_x,
-    output logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] setup_min_y,
-    output logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] setup_max_y,
+    output logic [gpu_pkg::PIXEL_X_WIDTH-1:0] setup_xmin,
+    output logic [gpu_pkg::PIXEL_X_WIDTH-1:0] setup_xmax,
+    output logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] setup_ymin,
+    output logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] setup_ymax,
 
-    output logic signed [gpu_pkg::EDGE_AB_WIDTH-1:0] setup_edge_a0,
-    output logic signed [gpu_pkg::EDGE_AB_WIDTH-1:0] setup_edge_b0,
-    output logic signed [ gpu_pkg::EDGE_C_WIDTH-1:0] setup_edge_c0,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_start0,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_start1,
+    output logic signed [ rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_start2,
 
-    output logic signed [gpu_pkg::EDGE_AB_WIDTH-1:0] setup_edge_a1,
-    output logic signed [gpu_pkg::EDGE_AB_WIDTH-1:0] setup_edge_b1,
-    output logic signed [ gpu_pkg::EDGE_C_WIDTH-1:0] setup_edge_c1,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dx0,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dx1,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dx2,
 
-    output logic signed [gpu_pkg::EDGE_AB_WIDTH-1:0] setup_edge_a2,
-    output logic signed [gpu_pkg::EDGE_AB_WIDTH-1:0] setup_edge_b2,
-    output logic signed [ gpu_pkg::EDGE_C_WIDTH-1:0] setup_edge_c2,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dy0,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dy1,
+    output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dy2,
 
-    output logic setup_edge0_top_left,
-    output logic setup_edge1_top_left,
-    output logic setup_edge2_top_left
+    output logic [2:0] setup_inclusive_edge
 );
+
+    import rasterizer_pkg::*;
 
     stream_if #(.DATA_T(gpu_pkg::raster_command_t)) command_stream ();
 
-    stream_if #(.DATA_T(gpu_pkg::triangle_setup_t)) setup_stream ();
+    stream_if #(.DATA_T(rasterizer_pkg::triangle_setup_t)) setup_stream ();
 
     assign command_stream.valid = cmd_valid;
     assign cmd_ready = command_stream.ready;
@@ -83,30 +83,28 @@ module triangle_setup_tb (
         command_stream.data.triangle.v2.color = cmd_v2_color;
     end
 
-    assign setup_valid          = setup_stream.valid;
-    assign setup_triangle_valid = setup_stream.data.triangle_valid;
-    assign setup_end_frame      = setup_stream.data.end_frame;
+    assign setup_valid = setup_stream.valid;
+    assign setup_empty = setup_stream.data.empty;
+    assign setup_end_frame = setup_stream.data.end_frame;
 
-    assign setup_min_x          = setup_stream.data.min_x;
-    assign setup_max_x          = setup_stream.data.max_x;
-    assign setup_min_y          = setup_stream.data.min_y;
-    assign setup_max_y          = setup_stream.data.max_y;
+    assign setup_xmin = setup_stream.data.xmin;
+    assign setup_xmax = setup_stream.data.xmax;
+    assign setup_ymin = setup_stream.data.ymin;
+    assign setup_ymax = setup_stream.data.ymax;
 
-    assign setup_edge_a0        = setup_stream.data.edge_a0;
-    assign setup_edge_b0        = setup_stream.data.edge_b0;
-    assign setup_edge_c0        = setup_stream.data.edge_c0;
+    assign setup_edge_start0 = setup_stream.data.edge_start[0];
+    assign setup_edge_start1 = setup_stream.data.edge_start[1];
+    assign setup_edge_start2 = setup_stream.data.edge_start[2];
 
-    assign setup_edge_a1        = setup_stream.data.edge_a1;
-    assign setup_edge_b1        = setup_stream.data.edge_b1;
-    assign setup_edge_c1        = setup_stream.data.edge_c1;
+    assign setup_edge_dx0 = setup_stream.data.edge_dx[0];
+    assign setup_edge_dx1 = setup_stream.data.edge_dx[1];
+    assign setup_edge_dx2 = setup_stream.data.edge_dx[2];
 
-    assign setup_edge_a2        = setup_stream.data.edge_a2;
-    assign setup_edge_b2        = setup_stream.data.edge_b2;
-    assign setup_edge_c2        = setup_stream.data.edge_c2;
+    assign setup_edge_dy0 = setup_stream.data.edge_dy[0];
+    assign setup_edge_dy1 = setup_stream.data.edge_dy[1];
+    assign setup_edge_dy2 = setup_stream.data.edge_dy[2];
 
-    assign setup_edge0_top_left = setup_stream.data.edge0_top_left;
-    assign setup_edge1_top_left = setup_stream.data.edge1_top_left;
-    assign setup_edge2_top_left = setup_stream.data.edge2_top_left;
+    assign setup_inclusive_edge = setup_stream.data.inclusive_edge;
 
     triangle_setup dut (
         .clk          (clk),

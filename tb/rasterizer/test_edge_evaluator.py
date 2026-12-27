@@ -1,6 +1,6 @@
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+from cocotb.triggers import FallingEdge, ReadOnly, ReadWrite, RisingEdge
 
 from tools.sim_runner import SimulationSuite, run_simulation
 
@@ -87,7 +87,7 @@ async def send_sample(dut, **sample) -> None:
             drive_sample(dut, **sample)
             dut.in_valid.value = 1
             await RisingEdge(dut.clk)
-            await ReadOnly()
+            await ReadWrite()
             dut.in_valid.value = 0
             return
 
@@ -150,6 +150,8 @@ async def check_outside_sample_is_discarded(dut):
 
 @cocotb.test()
 async def check_top_left_inclusive_edges(dut):
+    await setup_dut(dut)
+
     for edge_index in range(3):
         await reset_dut(dut)
 
@@ -177,6 +179,8 @@ async def check_end_frame_is_always_forwarded(dut):
 @cocotb.test()
 async def check_output_backpressure_holds_sample_and_busy(dut):
     await setup_dut(dut)
+
+    await RisingEdge(dut.clk)
     dut.out_ready.value = 0
 
     await send_sample(dut, x=31, y=19, edges=(4, 5, 6))

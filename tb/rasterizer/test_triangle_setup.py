@@ -59,30 +59,27 @@ async def check_triangle_setup(dut):
         if int(dut.setup_valid.value) == 1:
             break
 
-    assert int(dut.setup_triangle_valid.value) == 1
+    assert int(dut.setup_empty.value) == 0
 
-    assert int(dut.setup_min_x.value) == 10
-    assert int(dut.setup_max_x.value) == 20
-    assert int(dut.setup_min_y.value) == 10
-    assert int(dut.setup_max_y.value) == 20
+    assert int(dut.setup_xmin.value) == 10
+    assert int(dut.setup_xmax.value) == 20
+    assert int(dut.setup_ymin.value) == 10
+    assert int(dut.setup_ymax.value) == 20
 
-    # Expected edge coefficients for the test triangle.
-    assert dut.setup_edge_a0.value.to_signed() == -160
-    assert dut.setup_edge_b0.value.to_signed() == -160
-    assert dut.setup_edge_c0.value.to_signed() == 76800
+    # Expected edge values at the first pixel center.
+    assert dut.setup_edge_start0.value.to_signed() == 23040
+    assert dut.setup_edge_start1.value.to_signed() == 1280
+    assert dut.setup_edge_start2.value.to_signed() == 1280
 
-    assert dut.setup_edge_a1.value.to_signed() == 160
-    assert dut.setup_edge_b1.value.to_signed() == 0
-    assert dut.setup_edge_c1.value.to_signed() == -25600
+    assert dut.setup_edge_dx0.value.to_signed() == -2560
+    assert dut.setup_edge_dx1.value.to_signed() == 2560
+    assert dut.setup_edge_dx2.value.to_signed() == 0
 
-    assert dut.setup_edge_a2.value.to_signed() == 0
-    assert dut.setup_edge_b2.value.to_signed() == 160
-    assert dut.setup_edge_c2.value.to_signed() == -25600
+    assert dut.setup_edge_dy0.value.to_signed() == -2560
+    assert dut.setup_edge_dy1.value.to_signed() == 0
+    assert dut.setup_edge_dy2.value.to_signed() == 2560
 
-    assert int(dut.setup_edge0_top_left.value) == 0
-    assert int(dut.setup_edge1_top_left.value) == 1
-    assert int(dut.setup_edge2_top_left.value) == 1
-
+    assert int(dut.setup_inclusive_edge.value) == 0b110
     print("triangle_setup test passed")
 
 
