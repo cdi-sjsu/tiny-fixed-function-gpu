@@ -9,6 +9,11 @@ def q4_4(value):
     return value << 4
 
 
+def assert_q16_close(signal, expected: int, tolerance: int = 64) -> None:
+    actual = signal.value.to_signed()
+    assert abs(actual - expected) <= tolerance, f"expected {expected}, got {actual}"
+
+
 @cocotb.test()
 async def check_triangle_setup(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
@@ -80,6 +85,44 @@ async def check_triangle_setup(dut):
     assert dut.setup_edge_dy2.value.to_signed() == 2560
 
     assert int(dut.setup_inclusive_edge.value) == 0b110
+
+    # Depth: all vertices have depth 100.
+    assert dut.setup_z_start.value.to_signed() == (100 << 16)
+    assert dut.setup_z_dx.value.to_signed() == 0
+    assert dut.setup_z_dy.value.to_signed() == 0
+
+    assert_q16_close(
+        dut.setup_color_start_r,
+        int(13.5 * (1 << 16)),
+    )
+    assert_q16_close(
+        dut.setup_color_start_g,
+        int(0.75 * (1 << 16)),
+    )
+    assert_q16_close(
+        dut.setup_color_start_b,
+        int(0.75 * (1 << 16)),
+    )
+
+    assert_q16_close(
+        dut.setup_color_dx_r,
+        int(-1.5 * (1 << 16)),
+    )
+    assert_q16_close(
+        dut.setup_color_dx_g,
+        int(1.5 * (1 << 16)),
+    )
+    assert_q16_close(dut.setup_color_dx_b, 0)
+
+    assert_q16_close(
+        dut.setup_color_dy_r,
+        int(-1.5 * (1 << 16)),
+    )
+    assert_q16_close(dut.setup_color_dy_g, 0)
+    assert_q16_close(
+        dut.setup_color_dy_b,
+        int(1.5 * (1 << 16)),
+    )
     print("triangle_setup test passed")
 
 
@@ -90,6 +133,7 @@ def test_triangle_setup():
             top="triangle_setup_tb",
             test_module="tb.rasterizer.test_triangle_setup",
             sources=(
+                "rtl/geometry/div.sv",
                 "rtl/rasterizer/triangle_setup.sv",
                 "tb/rasterizer/wrappers/triangle_setup_tb.sv",
             ),

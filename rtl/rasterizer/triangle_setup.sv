@@ -44,8 +44,33 @@ module triangle_setup (
     // Combinationally calculated setup result.
     triangle_setup_t setup_next;
 
+    logic div_start;
+    logic div_busy;
+    logic div_done;
+    logic div_valid;
+
+    logic signed [41:0] div_a;
+    logic signed [41:0] div_b;
+    logic signed [41:0] div_val;
+
+    // Triangle setup waits for the multi-cycle area divider before
+    // producing the completed setup packet.
+    typedef enum logic [2:0] {
+        S_IDLE,       // Wait for a triangle
+        S_DIV_START,  // Start the divider
+        S_DIV_WAIT,   // Wait for the divider result
+        S_BUILD,      // Build the final setup output
+        S_OUTPUT      // Hold output until accepted
+    } state_t;
+
+    state_t state;
+
+    gpu_pkg::raster_command_t saved_command;
+
+    logic signed [41:0] reciprocal_area;
+
     // Copy the interface payload into a typed local signal.
-    assign input_data = input_stream.data;
+    assign input_data = saved_command;
 
     // Local vertex storage
 
@@ -111,6 +136,22 @@ module triangle_setup (
     logic signed [CW+1:0] center_x_q;
     logic signed [CW+1:0] center_y_q;
 
+    attribute_t z0_attr;
+    attribute_t z1_attr;
+    attribute_t z2_attr;
+
+    attribute_t r0_attr;
+    attribute_t r1_attr;
+    attribute_t r2_attr;
+
+    attribute_t g0_attr;
+    attribute_t g1_attr;
+    attribute_t g2_attr;
+
+    attribute_t b0_attr;
+    attribute_t b1_attr;
+    attribute_t b2_attr;
+
     // Pixel-coordinate and bounding-box calculations
 
     // Integer pixel coordinates after converting from fixed-point coordinates.
@@ -136,7 +177,7 @@ module triangle_setup (
     // 2. The current output is being consumed this cycle.
     //
     // This creates a one-entry output buffer.
-    assign input_stream.ready = !output_valid || output_stream.ready;
+    assign input_stream.ready = (state == S_IDLE);
 
     // The output is valid whenever the output register contains a result.
     assign output_stream.valid = output_valid;
@@ -145,7 +186,128 @@ module triangle_setup (
     assign output_stream.data = output_data;
 
     // This module is considered busy while an output is waiting.
-    assign busy = output_valid;
+    assign busy = (state != S_IDLE) || output_valid;
+
+    assign div_start = (state == S_DIV_START);
+    assign div_a = 42'sd65536;
+    assign div_b = area[41:0] <<< 8;
+
+    div #(
+        .WIDTH(42),
+        .FBITS(16)
+    ) u_div (
+        .clk  (clk),
+        .rst  (~rst_n),
+        .start(div_start),
+        .busy (div_busy),
+        .done (div_done),
+        .valid(div_valid),
+        .dbz  (),
+        .ovf  (),
+        .a    (div_a),
+        .b    (div_b),
+        .val  (div_val)
+    );
+
+    // Calculate the attribute change for one pixel in the X direction.
+    // The result is returned in Q16.16 format.
+    function automatic attribute_t gradient_x(
+        input attribute_t a0,
+        input attribute_t a1,
+        input attribute_t a2,
+        input logic signed [CW:0] dy01_value,
+        input logic signed [CW:0] dy02_value,
+        input logic signed [41:0] reciprocal
+    );
+        logic signed [69:0] numerator;
+        logic signed [111:0] scaled;
+
+        logic signed [69:0] a0_wide;
+        logic signed [69:0] a1_wide;
+        logic signed [69:0] a2_wide;
+
+        begin
+            a0_wide = {{22{a0[47]}}, a0};
+            a1_wide = {{22{a1[47]}}, a1};
+            a2_wide = {{22{a2[47]}}, a2};
+            numerator =
+                (a1_wide - a0_wide) * dy02_value -
+                (a2_wide - a0_wide) * dy01_value;
+
+            scaled = numerator * reciprocal;
+
+            // Adjust Q16.16 reciprocal and Q4.4 coordinates
+            // back to a Q16.16 result.
+            gradient_x = attribute_t'(scaled >>> 20);
+        end
+    endfunction
+
+    // Calculate the attribute change for one pixel in the Y direction.
+    function automatic attribute_t gradient_y(
+        input attribute_t a0,
+        input attribute_t a1,
+        input attribute_t a2,
+        input logic signed [CW:0] dx01_value,
+        input logic signed [CW:0] dx02_value,
+        input logic signed [41:0] reciprocal
+    );
+        logic signed [69:0] numerator;
+        logic signed [111:0] scaled;
+
+        logic signed [69:0] a0_wide;
+        logic signed [69:0] a1_wide;
+        logic signed [69:0] a2_wide;
+
+        begin
+            a0_wide = {{22{a0[47]}}, a0};
+            a1_wide = {{22{a1[47]}}, a1};
+            a2_wide = {{22{a2[47]}}, a2};
+            numerator =
+                (a2_wide - a0_wide) * dx01_value -
+                (a1_wide - a0_wide) * dx02_value;
+
+            scaled = numerator * reciprocal;
+
+            gradient_y = attribute_t'(scaled >>> 20);
+        end
+    endfunction
+
+    // Calculate an attribute at the first pixel center.
+    // The center coordinates are Q4.4 and the attribute values are Q16.16.
+    function automatic attribute_t start_value(
+        input attribute_t a0,
+        input attribute_t dx,
+        input attribute_t dy,
+        input logic signed [CW+1:0] center_x,
+        input logic signed [CW+1:0] center_y,
+        input gpu_pkg::screen_coord_t x0,
+        input gpu_pkg::screen_coord_t y0
+    );
+        logic signed [CW+1:0] x0_q;
+        logic signed [CW+1:0] y0_q;
+        logic signed [CW+1:0] delta_x;
+        logic signed [CW+1:0] delta_y;
+        logic signed [95:0] product_x;
+        logic signed [95:0] product_y;
+        logic signed [95:0] product_sum;
+
+        begin
+            x0_q = {{2{x0[CW-1]}}, x0};
+            y0_q = {{2{y0[CW-1]}}, y0};
+
+            delta_x = center_x - x0_q;
+            delta_y = center_y - y0_q;
+
+            product_x = dx * delta_x;
+            product_y = dy * delta_y;
+            product_sum = product_x + product_y;
+
+            // Divide by 16 because delta_x and delta_y are Q4.4.
+            start_value = attribute_t'(
+                a0 + attribute_t'(product_sum >>> gpu_pkg::COORD_FRAC_BITS)
+            );
+        end
+    endfunction
 
     // Combinational triangle setup logic
     // This block calculates the next setup result from the current input.
@@ -169,6 +331,21 @@ module triangle_setup (
         v1 = input_data.triangle.v1;
         v2 = input_data.triangle.v2;
 
+        z0_attr = attribute_t'(v0.z) <<< ATTR_FRAC_BITS;
+        z1_attr = attribute_t'(v1.z) <<< ATTR_FRAC_BITS;
+        z2_attr = attribute_t'(v2.z) <<< ATTR_FRAC_BITS;
+
+        r0_attr = attribute_t'(v0.color[11:8]) <<< ATTR_FRAC_BITS;
+        r1_attr = attribute_t'(v1.color[11:8]) <<< ATTR_FRAC_BITS;
+        r2_attr = attribute_t'(v2.color[11:8]) <<< ATTR_FRAC_BITS;
+
+        g0_attr = attribute_t'(v0.color[7:4]) <<< ATTR_FRAC_BITS;
+        g1_attr = attribute_t'(v1.color[7:4]) <<< ATTR_FRAC_BITS;
+        g2_attr = attribute_t'(v2.color[7:4]) <<< ATTR_FRAC_BITS;
+
+        b0_attr = attribute_t'(v0.color[3:0]) <<< ATTR_FRAC_BITS;
+        b1_attr = attribute_t'(v1.color[3:0]) <<< ATTR_FRAC_BITS;
+        b2_attr = attribute_t'(v2.color[3:0]) <<< ATTR_FRAC_BITS;
 
         // Default intermediate arithmetic values.
         dx01 = '0;
@@ -216,9 +393,7 @@ module triangle_setup (
         min_y_pixel = 0;
         max_y_pixel = 0;
 
-
         // Preserve end-of-frame commands.
-        //
         // For a normal triangle this is zero.
         // For an end-frame command this is one.
         setup_next.end_frame = input_data.end_frame;
@@ -446,37 +621,152 @@ module triangle_setup (
                 setup_next.edge_start[2] = edge_value_t'(
                     edge_a2 * center_x_q + edge_b2 * center_y_q + edge_c2
                 );
+
+                // Depth gradients.
+                setup_next.z_dx = gradient_x(
+                    z0_attr, z1_attr, z2_attr,
+                    dy01, dy02, reciprocal_area
+                );
+
+                setup_next.z_dy = gradient_y(
+                    z0_attr, z1_attr, z2_attr,
+                    dx01, dx02, reciprocal_area
+                );
+
+                // Red gradients.
+                setup_next.color_dx.r = gradient_x(
+                    r0_attr, r1_attr, r2_attr,
+                    dy01, dy02, reciprocal_area
+                );
+
+                setup_next.color_dy.r = gradient_y(
+                    r0_attr, r1_attr, r2_attr,
+                    dx01, dx02, reciprocal_area
+                );
+
+                // Green gradients.
+                setup_next.color_dx.g = gradient_x(
+                    g0_attr, g1_attr, g2_attr,
+                    dy01, dy02, reciprocal_area
+                );
+
+                setup_next.color_dy.g = gradient_y(
+                    g0_attr, g1_attr, g2_attr,
+                    dx01, dx02, reciprocal_area
+                );
+
+                // Blue gradients.
+                setup_next.color_dx.b = gradient_x(
+                    b0_attr, b1_attr, b2_attr,
+                    dy01, dy02, reciprocal_area
+                );
+
+                setup_next.color_dy.b = gradient_y(
+                    b0_attr, b1_attr, b2_attr,
+                    dx01, dx02, reciprocal_area
+                );
+
+                // Depth at the first pixel center.
+                setup_next.z_start = start_value(
+                    z0_attr,
+                    setup_next.z_dx,
+                    setup_next.z_dy,
+                    center_x_q,
+                    center_y_q,
+                    v0.x,
+                    v0.y
+                );
+
+                // Red at the first pixel center.
+                setup_next.color_start.r = start_value(
+                    r0_attr,
+                    setup_next.color_dx.r,
+                    setup_next.color_dy.r,
+                    center_x_q,
+                    center_y_q,
+                    v0.x,
+                    v0.y
+                );
+
+                // Green at the first pixel center.
+                setup_next.color_start.g = start_value(
+                    g0_attr,
+                    setup_next.color_dx.g,
+                    setup_next.color_dy.g,
+                    center_x_q,
+                    center_y_q,
+                    v0.x,
+                    v0.y
+                );
+
+                // Blue at the first pixel center.
+                setup_next.color_start.b = start_value(
+                    b0_attr,
+                    setup_next.color_dx.b,
+                    setup_next.color_dy.b,
+                    center_x_q,
+                    center_y_q,
+                    v0.x,
+                    v0.y
+                );
             end
         end
     end
 
-    // This block:
-    //
-    // - Handles synchronous active-low reset.
-    // - Captures setup_next when an input command is accepted.
-    // - Holds the result until the next stage accepts it.
+    // Save each triangle, wait for division to finish, then output
+    // the completed triangle setup packet.
     always_ff @(posedge clk) begin
-
-        // Synchronous active-low reset.
         if (!rst_n) begin
+            state <= S_IDLE;
             output_valid <= 1'b0;
-            output_data  <= '0;
+            output_data <= '0;
+            saved_command <= '0;
+            reciprocal_area <= '0;
         end else begin
+            case (state)
+                S_IDLE: begin
+                    if (input_stream.valid && input_stream.ready) begin
+                        saved_command <= input_stream.data;
 
-            // Input transfer occurred.
-            if (input_stream.valid && input_stream.ready) begin
+                        if (input_stream.data.end_frame) begin
+                            output_data <= '0;
+                            output_data.end_frame <= 1'b1;
+                            output_valid <= 1'b1;
+                            state <= S_OUTPUT;
+                        end else begin
+                            state <= S_DIV_START;
+                        end
+                    end
+                end
 
-                // Store the combinational setup result.
-                output_data  <= setup_next;
-                output_valid <= 1'b1;
-            end  // Output transfer occurred without a replacement input.
-            else if (output_valid && output_stream.ready) begin
+                S_DIV_START: begin
+                    state <= S_DIV_WAIT;
+                end
 
-                output_valid <= 1'b0;
-            end
+                S_DIV_WAIT: begin
+                    if (div_done && div_valid) begin
+                        reciprocal_area <= div_val;
+                        state <= S_BUILD;
+                    end
+                end
+
+                S_BUILD: begin
+                    output_data <= setup_next;
+                    output_valid <= 1'b1;
+                    state <= S_OUTPUT;
+                end
+
+                S_OUTPUT: begin
+                    if (output_valid && output_stream.ready) begin
+                        output_valid <= 1'b0;
+                        state <= S_IDLE;
+                    end
+                end
+
+                default: state <= S_IDLE;
+            endcase
         end
     end
-
 endmodule
 
 

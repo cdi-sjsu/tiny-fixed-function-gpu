@@ -48,7 +48,23 @@ module triangle_setup_tb (
     output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dy1,
     output logic signed [rasterizer_pkg::EDGE_WIDTH-1:0] setup_edge_dy2,
 
-    output logic [2:0] setup_inclusive_edge
+    output logic [2:0] setup_inclusive_edge,
+
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_z_start,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_z_dx,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_z_dy,
+
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_start_r,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_start_g,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_start_b,
+
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_dx_r,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_dx_g,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_dx_b,
+
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_dy_r,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_dy_g,
+    output logic signed [rasterizer_pkg::ATTR_WIDTH-1:0] setup_color_dy_b
 );
 
     import rasterizer_pkg::*;
@@ -105,6 +121,22 @@ module triangle_setup_tb (
     assign setup_edge_dy2 = setup_stream.data.edge_dy[2];
 
     assign setup_inclusive_edge = setup_stream.data.inclusive_edge;
+
+    assign setup_z_start = setup_stream.data.z_start;
+    assign setup_z_dx = setup_stream.data.z_dx;
+    assign setup_z_dy = setup_stream.data.z_dy;
+
+    assign setup_color_start_r = setup_stream.data.color_start.r;
+    assign setup_color_start_g = setup_stream.data.color_start.g;
+    assign setup_color_start_b = setup_stream.data.color_start.b;
+
+    assign setup_color_dx_r = setup_stream.data.color_dx.r;
+    assign setup_color_dx_g = setup_stream.data.color_dx.g;
+    assign setup_color_dx_b = setup_stream.data.color_dx.b;
+
+    assign setup_color_dy_r = setup_stream.data.color_dy.r;
+    assign setup_color_dy_g = setup_stream.data.color_dy.g;
+    assign setup_color_dy_b = setup_stream.data.color_dy.b;
 
     triangle_setup dut (
         .clk          (clk),
