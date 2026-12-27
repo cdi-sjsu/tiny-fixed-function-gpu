@@ -132,8 +132,11 @@ package gpu_pkg;
     typedef struct packed {
         screen_coord_t x;
         screen_coord_t y;
-        depth_t        z;
-        rgb444_t       color;
+        
+        depth_t z;
+        logic [31:0] inv_w;
+        rgb444_t color;
+
     } raster_vertex_t;
 
 
