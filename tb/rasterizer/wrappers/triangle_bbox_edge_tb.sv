@@ -30,9 +30,9 @@ module triangle_bbox_edge_tb (
     output logic [gpu_pkg::PIXEL_Y_WIDTH-1:0] out_y
 );
     stream_if #(.DATA_T(gpu_pkg::raster_command_t)) command_stream ();
-    stream_if #(.DATA_T(gpu_pkg::triangle_setup_t)) setup_stream ();
-    stream_if #(.DATA_T(gpu_pkg::bbox_candidate_t)) candidate_stream ();
-    stream_if #(.DATA_T(gpu_pkg::fragment_t)) fragment_stream ();
+    stream_if #(.DATA_T(rasterizer_pkg::triangle_setup_t)) setup_stream ();
+    stream_if #(.DATA_T(rasterizer_pkg::raster_sample_t)) candidate_stream ();
+    stream_if #(.DATA_T(rasterizer_pkg::raster_sample_t)) fragment_stream ();
 
     assign command_stream.valid = cmd_valid;
     assign cmd_ready = command_stream.ready;
@@ -58,7 +58,7 @@ module triangle_bbox_edge_tb (
     assign fragment_stream.ready = out_ready;
     assign out_valid = fragment_stream.valid;
     assign out_end_frame = fragment_stream.data.end_frame;
-    assign out_fragment_valid = fragment_stream.data.fragment_valid;
+    assign out_fragment_valid = fragment_stream.valid && !fragment_stream.data.end_frame;
     assign out_x = fragment_stream.data.x;
     assign out_y = fragment_stream.data.y;
 

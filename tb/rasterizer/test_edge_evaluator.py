@@ -1,6 +1,6 @@
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+from cocotb.triggers import FallingEdge, ReadOnly, ReadWrite, RisingEdge, Timer
 
 from tools.sim_runner import SimulationSuite, run_simulation
 
@@ -57,7 +57,10 @@ def read_sample(dut) -> dict[str, int]:
 
 
 async def reset_dut(dut) -> None:
-    await FallingEdge(dut.clk)
+    # A previous helper may have returned from ReadOnly. Advance to a new
+    # timestep before driving reset so Cocotb 2.x permits these writes.
+    await Timer(1, unit="ps")
+    await ReadWrite()
     dut.rst_n.value = 0
     dut.in_valid.value = 0
     dut.out_ready.value = 1
@@ -68,7 +71,6 @@ async def reset_dut(dut) -> None:
 
     dut.rst_n.value = 1
     await FallingEdge(dut.clk)
-    await ReadOnly()
 
     assert int(dut.out_valid.value) == 0
     assert int(dut.busy.value) == 0
@@ -83,11 +85,12 @@ async def setup_dut(dut) -> None:
 async def send_sample(dut, **sample) -> None:
     while True:
         await FallingEdge(dut.clk)
+        await Timer(1, unit="ps")
+        await ReadWrite()
         if int(dut.in_ready.value):
             drive_sample(dut, **sample)
             dut.in_valid.value = 1
             await RisingEdge(dut.clk)
-            await ReadOnly()
             dut.in_valid.value = 0
             return
 
@@ -150,6 +153,8 @@ async def check_outside_sample_is_discarded(dut):
 
 @cocotb.test()
 async def check_top_left_inclusive_edges(dut):
+    await setup_dut(dut)
+
     for edge_index in range(3):
         await reset_dut(dut)
 

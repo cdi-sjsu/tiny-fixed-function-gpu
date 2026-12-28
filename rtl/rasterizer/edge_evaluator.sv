@@ -19,7 +19,7 @@
 //
 //     E == 0 and the edge is a top-left edge
 //
-// Covered candidates are forwarded as fragment_t packets.
+// Covered candidates are forwarded as raster_sample_t packets.
 //
 // ============================================================================
 module edge_evaluator (
@@ -28,20 +28,21 @@ module edge_evaluator (
 
     output logic busy,
 
-    stream_if#(.DATA_T(gpu_pkg::bbox_candidate_t)) input_stream,
+    stream_if.consumer input_stream,
 
-    stream_if#(.DATA_T(gpu_pkg::fragment_t)) output_stream
+    stream_if.producer output_stream
 );
+    import rasterizer_pkg::*;
 
     // Indicates that output_data currently contains a valid output.
     logic output_valid;
 
-    gpu_pkg::bbox_candidate_t input_data;
-    gpu_pkg::fragment_t output_data;
+    rasterizer_pkg::raster_sample_t input_data;
+    rasterizer_pkg::raster_sample_t output_data;
 
-    gpu_pkg::fragment_t fragment_next;
+    rasterizer_pkg::raster_sample_t sample_next;
 
-    gpu_pkg::fragment_t end_frame_data;
+    rasterizer_pkg::raster_sample_t end_frame_data;
 
     // Edge-test results
     // Each signal is one if the candidate pixel passes that edge test.
@@ -54,7 +55,7 @@ module edge_evaluator (
 
 
     // Copy the input interface data into a typed local signal.
-    assign input_data = input_stream.data;
+    assign input_data = rasterizer_pkg::raster_sample_t'(input_stream.data);
 
     // A pixel passes an edge when:
     //
@@ -64,10 +65,11 @@ module edge_evaluator (
     // This rule prevents adjacent triangles from drawing the same boundary
     // pixel twice.
     //
-    function automatic logic edge_passes(input gpu_pkg::edge_value_t edge_value,
+    function automatic logic edge_passes(input rasterizer_pkg::edge_value_t edge_value,
                                          input logic edge_is_inclusive);
         begin
-            edge_passes = (edge_value > '0) || ((edge_value == '0) && edge_is_inclusive);
+            edge_passes = (edge_value > rasterizer_pkg::edge_value_t'(0)) ||
+                          ((edge_value == rasterizer_pkg::edge_value_t'(0)) && edge_is_inclusive);
         end
     endfunction
 
@@ -92,20 +94,20 @@ module edge_evaluator (
         pixel_inside = 1'b0;
 
         // Default output structures.
-        fragment_next = '0;
+        sample_next = '0;
         end_frame_data = '0;
 
 
         // Test edge 0.
-        edge0_inside = edge_passes(input_data.edge0, input_data.edge0_top_left);
+        edge0_inside = edge_passes(input_data.edges[0], input_data.inclusive_edge[0]);
 
 
         // Test edge 1.
-        edge1_inside = edge_passes(input_data.edge1, input_data.edge1_top_left);
+        edge1_inside = edge_passes(input_data.edges[1], input_data.inclusive_edge[1]);
 
 
         // Test edge 2.
-        edge2_inside = edge_passes(input_data.edge2, input_data.edge2_top_left);
+        edge2_inside = edge_passes(input_data.edges[2], input_data.inclusive_edge[2]);
 
 
         // A pixel is inside only if:
@@ -118,16 +120,12 @@ module edge_evaluator (
 
 
         // =====================================================================
-        // Build a normal fragment for the next pipeline stage.
+        // Build a covered sample for the next pipeline stage.
         // =====================================================================
 
         // Forward only the fields required by the fragment interface.
-        fragment_next = '0;
-        fragment_next.x = input_data.x;
-        fragment_next.y = input_data.y;
-        fragment_next.triangle = input_data.triangle;
-        fragment_next.end_frame = 1'b0;
-        fragment_next.fragment_valid = pixel_inside;
+        sample_next = input_data;
+        sample_next.end_frame = 1'b0;
 
 
         // =====================================================================
@@ -135,7 +133,6 @@ module edge_evaluator (
         // =====================================================================
 
         end_frame_data.end_frame = 1'b1;
-        end_frame_data.fragment_valid = 1'b0;
     end
 
 
@@ -204,7 +201,7 @@ module edge_evaluator (
                      // Forward this candidate to the next pipeline stage.
                      //
                 else if (pixel_inside) begin
-                    output_data  <= fragment_next;
+                    output_data  <= sample_next;
                     output_valid <= 1'b1;
                 end  // =============================================================
                      // Pixel outside the triangle

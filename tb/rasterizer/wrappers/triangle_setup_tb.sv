@@ -55,7 +55,16 @@ module triangle_setup_tb (
 
     stream_if #(.DATA_T(gpu_pkg::raster_command_t)) command_stream ();
 
-    stream_if #(.DATA_T(gpu_pkg::triangle_setup_t)) setup_stream ();
+    stream_if #(.DATA_T(rasterizer_pkg::triangle_setup_t)) setup_stream ();
+
+    longint signed sample_x;
+    longint signed sample_y;
+    longint signed edge_a0;
+    longint signed edge_b0;
+    longint signed edge_a1;
+    longint signed edge_b1;
+    longint signed edge_a2;
+    longint signed edge_b2;
 
     assign command_stream.valid = cmd_valid;
     assign cmd_ready = command_stream.ready;
@@ -83,30 +92,47 @@ module triangle_setup_tb (
         command_stream.data.triangle.v2.color = cmd_v2_color;
     end
 
-    assign setup_valid          = setup_stream.valid;
-    assign setup_triangle_valid = setup_stream.data.triangle_valid;
-    assign setup_end_frame      = setup_stream.data.end_frame;
+    assign setup_valid = setup_stream.valid;
+    assign setup_triangle_valid = !setup_stream.data.empty;
+    assign setup_end_frame = setup_stream.data.end_frame;
 
-    assign setup_min_x          = setup_stream.data.min_x;
-    assign setup_max_x          = setup_stream.data.max_x;
-    assign setup_min_y          = setup_stream.data.min_y;
-    assign setup_max_y          = setup_stream.data.max_y;
+    assign setup_min_x = setup_stream.data.xmin;
+    assign setup_max_x = setup_stream.data.xmax;
+    assign setup_min_y = setup_stream.data.ymin;
+    assign setup_max_y = setup_stream.data.ymax;
 
-    assign setup_edge_a0        = setup_stream.data.edge_a0;
-    assign setup_edge_b0        = setup_stream.data.edge_b0;
-    assign setup_edge_c0        = setup_stream.data.edge_c0;
+    assign setup_edge_a0 = gpu_pkg::edge_ab_t'(edge_a0);
+    assign setup_edge_b0 = gpu_pkg::edge_ab_t'(edge_b0);
+    assign setup_edge_c0 = gpu_pkg::edge_c_t'(longint'($signed(
+        setup_stream.data.edge_start[0]
+    )) - edge_a0 * sample_x - edge_b0 * sample_y);
 
-    assign setup_edge_a1        = setup_stream.data.edge_a1;
-    assign setup_edge_b1        = setup_stream.data.edge_b1;
-    assign setup_edge_c1        = setup_stream.data.edge_c1;
+    assign setup_edge_a1 = gpu_pkg::edge_ab_t'(edge_a1);
+    assign setup_edge_b1 = gpu_pkg::edge_ab_t'(edge_b1);
+    assign setup_edge_c1 = gpu_pkg::edge_c_t'(longint'($signed(
+        setup_stream.data.edge_start[1]
+    )) - edge_a1 * sample_x - edge_b1 * sample_y);
 
-    assign setup_edge_a2        = setup_stream.data.edge_a2;
-    assign setup_edge_b2        = setup_stream.data.edge_b2;
-    assign setup_edge_c2        = setup_stream.data.edge_c2;
+    assign setup_edge_a2 = gpu_pkg::edge_ab_t'(edge_a2);
+    assign setup_edge_b2 = gpu_pkg::edge_ab_t'(edge_b2);
+    assign setup_edge_c2 = gpu_pkg::edge_c_t'(longint'($signed(
+        setup_stream.data.edge_start[2]
+    )) - edge_a2 * sample_x - edge_b2 * sample_y);
 
-    assign setup_edge0_top_left = setup_stream.data.edge0_top_left;
-    assign setup_edge1_top_left = setup_stream.data.edge1_top_left;
-    assign setup_edge2_top_left = setup_stream.data.edge2_top_left;
+    assign setup_edge0_top_left = setup_stream.data.inclusive_edge[0];
+    assign setup_edge1_top_left = setup_stream.data.inclusive_edge[1];
+    assign setup_edge2_top_left = setup_stream.data.inclusive_edge[2];
+
+    always_comb begin
+        sample_x = (longint'(setup_stream.data.xmin) <<< gpu_pkg::COORD_FRAC_BITS) + 8;
+        sample_y = (longint'(setup_stream.data.ymin) <<< gpu_pkg::COORD_FRAC_BITS) + 8;
+        edge_a0  = longint'($signed(setup_stream.data.edge_dx[0])) >>> gpu_pkg::COORD_FRAC_BITS;
+        edge_b0  = longint'($signed(setup_stream.data.edge_dy[0])) >>> gpu_pkg::COORD_FRAC_BITS;
+        edge_a1  = longint'($signed(setup_stream.data.edge_dx[1])) >>> gpu_pkg::COORD_FRAC_BITS;
+        edge_b1  = longint'($signed(setup_stream.data.edge_dy[1])) >>> gpu_pkg::COORD_FRAC_BITS;
+        edge_a2  = longint'($signed(setup_stream.data.edge_dx[2])) >>> gpu_pkg::COORD_FRAC_BITS;
+        edge_b2  = longint'($signed(setup_stream.data.edge_dy[2])) >>> gpu_pkg::COORD_FRAC_BITS;
+    end
 
     triangle_setup dut (
         .clk          (clk),

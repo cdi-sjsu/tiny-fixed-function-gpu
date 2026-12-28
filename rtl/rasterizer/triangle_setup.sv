@@ -37,13 +37,13 @@ module triangle_setup (
     gpu_pkg::raster_command_t input_data;
 
     // Registered output result.
-    gpu_pkg::triangle_setup_t output_data;
+    rasterizer_pkg::triangle_setup_t output_data;
 
     // Combinationally calculated setup result.
-    gpu_pkg::triangle_setup_t setup_next;
+    rasterizer_pkg::triangle_setup_t setup_next;
 
     // Copy the interface payload into a typed local signal.
-    assign input_data = input_stream.data;
+    assign input_data = gpu_pkg::raster_command_t'(input_stream.data);
 
     // Local vertex storage
 
@@ -118,6 +118,14 @@ module triangle_setup (
     integer max_x_pixel;
     integer min_y_pixel;
     integer max_y_pixel;
+
+    // Wide intermediate values used to convert the edge coefficients into the
+    // edge accumulator format used by rasterizer_pkg::triangle_setup_t.
+    longint signed sample_x_fixed;
+    longint signed sample_y_fixed;
+    longint signed edge_start0_calc;
+    longint signed edge_start1_calc;
+    longint signed edge_start2_calc;
 
     // Ready/valid stream connections
 
@@ -201,12 +209,19 @@ module triangle_setup (
         min_y_pixel = 0;
         max_y_pixel = 0;
 
+        sample_x_fixed = '0;
+        sample_y_fixed = '0;
+        edge_start0_calc = '0;
+        edge_start1_calc = '0;
+        edge_start2_calc = '0;
+
 
         // Preserve end-of-frame commands.
         //
         // For a normal triangle this is zero.
         // For an end-frame command this is one.
         setup_next.end_frame = input_data.end_frame;
+        setup_next.empty = 1'b1;
 
         if (!input_data.end_frame) begin
 
@@ -271,23 +286,6 @@ module triangle_setup (
             product4 = $signed(v0.x) * $signed(v1.y);
             product5 = $signed(v1.x) * $signed(v0.y);
 
-            // Store the three edge equations
-
-            // C0 = v1.x*v2.y - v2.x*v1.y
-            setup_next.edge_a0 = edge_a0;
-            setup_next.edge_b0 = edge_b0;
-            setup_next.edge_c0 = product0 - product1;
-
-            // C1 = v2.x*v0.y - v0.x*v2.y
-            setup_next.edge_a1 = edge_a1;
-            setup_next.edge_b1 = edge_b1;
-            setup_next.edge_c1 = product2 - product3;
-
-            // C2 = v0.x*v1.y - v1.x*v0.y
-            setup_next.edge_a2 = edge_a2;
-            setup_next.edge_b2 = edge_b2;
-            setup_next.edge_c2 = product4 - product5;
-
             // Calculate top-left edge flags
             // The top-left rule decides which pixels are included when a
             // sample lies exactly on an edge.
@@ -295,18 +293,9 @@ module triangle_setup (
             // In screen coordinates:
             // - X increases to the right.
             // - Y increases downward.
-            setup_next.edge0_top_left = (edge_dy0 < 0) || ((edge_dy0 == 0) && (edge_dx0 > 0));
-
-            setup_next.edge1_top_left = (edge_dy1 < 0) || ((edge_dy1 == 0) && (edge_dx1 > 0));
-
-            setup_next.edge2_top_left = (edge_dy2 < 0) || ((edge_dy2 == 0) && (edge_dx2 > 0));
-
-            // Forward the normalized triangle
-
-            // These vertices are used later for depth and color interpolation.
-            setup_next.triangle.v0 = v0;
-            setup_next.triangle.v1 = v1;
-            setup_next.triangle.v2 = v2;
+            setup_next.inclusive_edge[0] = (edge_dy0 < 0) || ((edge_dy0 == 0) && (edge_dx0 > 0));
+            setup_next.inclusive_edge[1] = (edge_dy1 < 0) || ((edge_dy1 == 0) && (edge_dx1 > 0));
+            setup_next.inclusive_edge[2] = (edge_dy2 < 0) || ((edge_dy2 == 0) && (edge_dx2 > 0));
 
             // Convert fixed-point coordinates to pixel coordinates
             // COORD_FRAC_BITS is 4, so the coordinates use four fractional bits.
@@ -384,31 +373,65 @@ module triangle_setup (
 
 
                 // Clamp minimum X to zero.
-                if (min_x_pixel < 0) setup_next.min_x = '0;
-                else setup_next.min_x = gpu_pkg::pixel_x_t'(min_x_pixel);
+                if (min_x_pixel < 0) setup_next.xmin = '0;
+                else setup_next.xmin = gpu_pkg::pixel_x_t'(min_x_pixel);
 
 
                 // Clamp maximum X to the last screen column.
                 if (max_x_pixel >= gpu_pkg::RENDER_WIDTH)
-                    setup_next.max_x = gpu_pkg::pixel_x_t'(gpu_pkg::RENDER_WIDTH - 1);
-                else setup_next.max_x = gpu_pkg::pixel_x_t'(max_x_pixel);
+                    setup_next.xmax = gpu_pkg::pixel_x_t'(gpu_pkg::RENDER_WIDTH - 1);
+                else setup_next.xmax = gpu_pkg::pixel_x_t'(max_x_pixel);
 
 
                 // Clamp minimum Y to zero.
-                if (min_y_pixel < 0) setup_next.min_y = '0;
-                else setup_next.min_y = gpu_pkg::pixel_y_t'(min_y_pixel);
+                if (min_y_pixel < 0) setup_next.ymin = '0;
+                else setup_next.ymin = gpu_pkg::pixel_y_t'(min_y_pixel);
 
 
                 // Clamp maximum Y to the last screen row.
                 if (max_y_pixel >= gpu_pkg::RENDER_HEIGHT)
-                    setup_next.max_y = gpu_pkg::pixel_y_t'(gpu_pkg::RENDER_HEIGHT - 1);
-                else setup_next.max_y = gpu_pkg::pixel_y_t'(max_y_pixel);
+                    setup_next.ymax = gpu_pkg::pixel_y_t'(gpu_pkg::RENDER_HEIGHT - 1);
+                else setup_next.ymax = gpu_pkg::pixel_y_t'(max_y_pixel);
 
 
                 // Make sure the clipped bounds are still valid.
-                setup_next.triangle_valid =
-                    (setup_next.min_x <= setup_next.max_x) &&
-                    (setup_next.min_y <= setup_next.max_y);
+                setup_next.empty = !((setup_next.xmin <= setup_next.xmax) &&
+                                     (setup_next.ymin <= setup_next.ymax));
+
+                // Convert the coefficient form into the incremental form
+                // consumed by bbox_walker. Edge values are evaluated at pixel
+                // centers, so one pixel changes the fixed-point coordinate by
+                // 2**COORD_FRAC_BITS.
+                sample_x_fixed = (longint'(min_x_pixel) <<< gpu_pkg::COORD_FRAC_BITS) +
+                                 (1 <<< (gpu_pkg::COORD_FRAC_BITS - 1));
+                sample_y_fixed = (longint'(min_y_pixel) <<< gpu_pkg::COORD_FRAC_BITS) +
+                                 (1 <<< (gpu_pkg::COORD_FRAC_BITS - 1));
+
+                edge_start0_calc = longint'($signed(edge_a0)) * sample_x_fixed + longint
+                    '($signed(edge_b0)) * sample_y_fixed + longint'($signed(product0 - product1));
+                edge_start1_calc = longint'($signed(edge_a1)) * sample_x_fixed + longint
+                    '($signed(edge_b1)) * sample_y_fixed + longint'($signed(product2 - product3));
+                edge_start2_calc = longint'($signed(edge_a2)) * sample_x_fixed + longint
+                    '($signed(edge_b2)) * sample_y_fixed + longint'($signed(product4 - product5));
+
+                setup_next.edge_start[0] = rasterizer_pkg::edge_value_t'(edge_start0_calc);
+                setup_next.edge_start[1] = rasterizer_pkg::edge_value_t'(edge_start1_calc);
+                setup_next.edge_start[2] = rasterizer_pkg::edge_value_t'(edge_start2_calc);
+
+                setup_next.edge_dx[0] = rasterizer_pkg::edge_value_t
+                    '(longint'($signed(edge_a0)) <<< gpu_pkg::COORD_FRAC_BITS);
+                setup_next.edge_dx[1] = rasterizer_pkg::edge_value_t
+                    '(longint'($signed(edge_a1)) <<< gpu_pkg::COORD_FRAC_BITS);
+                setup_next.edge_dx[2] = rasterizer_pkg::edge_value_t
+                    '(longint'($signed(edge_a2)) <<< gpu_pkg::COORD_FRAC_BITS);
+
+                setup_next.edge_dy[0] = rasterizer_pkg::edge_value_t
+                    '(longint'($signed(edge_b0)) <<< gpu_pkg::COORD_FRAC_BITS);
+                setup_next.edge_dy[1] = rasterizer_pkg::edge_value_t
+                    '(longint'($signed(edge_b1)) <<< gpu_pkg::COORD_FRAC_BITS);
+                setup_next.edge_dy[2] = rasterizer_pkg::edge_value_t
+                    '(longint'($signed(edge_b2)) <<< gpu_pkg::COORD_FRAC_BITS);
+
             end
         end
     end

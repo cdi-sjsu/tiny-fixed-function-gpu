@@ -34,14 +34,8 @@ module bbox_walker (
     stream_if.producer output_stream
 );
 
-    // Width of a screen coordinate.
-    localparam int CW  = gpu_pkg::COORD_WIDTH;
-
-    // Number of fractional bits in a coordinate.
-    localparam int FB  = gpu_pkg::COORD_FRAC_BITS;
-
-    // Width used for evaluated edge values.
-    localparam int EVW = gpu_pkg::EDGE_VALUE_WIDTH;
+    // Width used for rasterizer edge accumulators.
+    localparam int EVW = rasterizer_pkg::EDGE_WIDTH;
 
     // The walker has three operating states:
     //
@@ -66,22 +60,22 @@ module bbox_walker (
     logic output_valid;
 
     // Typed copy of the incoming triangle setup data.
-    gpu_pkg::triangle_setup_t input_data;
+    rasterizer_pkg::triangle_setup_t input_data;
 
     // Registered copy of the triangle setup data being processed.
-    gpu_pkg::triangle_setup_t setup_reg;
+    rasterizer_pkg::triangle_setup_t setup_reg;
 
     // Registered output candidate.
-    gpu_pkg::bbox_candidate_t output_data;
+    rasterizer_pkg::raster_sample_t output_data;
 
     // Combinationally generated candidate for the current pixel.
-    gpu_pkg::bbox_candidate_t candidate_next;
+    rasterizer_pkg::raster_sample_t candidate_next;
 
     // Special output packet used to indicate the end of a frame.
-    gpu_pkg::bbox_candidate_t end_frame_data;
+    rasterizer_pkg::raster_sample_t end_frame_data;
 
     // Copy the input interface payload into a typed local signal.
-    assign input_data = input_stream.data;
+    assign input_data = rasterizer_pkg::triangle_setup_t'(input_stream.data);
 
 
     // Coordinates of the pixel currently being processed.
@@ -110,97 +104,18 @@ module bbox_walker (
     logic signed [EVW-1:0] step_y1;
     logic signed [EVW-1:0] step_y2;
 
+    // Attribute values at the current pixel. These are carried through the
+    // raster_sample_t packet for the interpolation stage. Their setup and
+    // per-pixel increments are populated by the later interpolation update.
+    rasterizer_pkg::attribute_t row_z;
+    rasterizer_pkg::attribute_t current_z;
+    rasterizer_pkg::attribute_t step_z_x;
+    rasterizer_pkg::attribute_t step_z_y;
+    rasterizer_pkg::color_attribute_t row_color;
+    rasterizer_pkg::color_attribute_t current_color;
+    rasterizer_pkg::color_attribute_t step_color_x;
+    rasterizer_pkg::color_attribute_t step_color_y;
 
-    // The A and B coefficients are smaller than the edge-value width.
-    // These signals hold sign-extended versions before shifting them.
-    logic signed [EVW-1:0] edge_a0_extended;
-    logic signed [EVW-1:0] edge_a1_extended;
-    logic signed [EVW-1:0] edge_a2_extended;
-
-    logic signed [EVW-1:0] edge_b0_extended;
-    logic signed [EVW-1:0] edge_b1_extended;
-    logic signed [EVW-1:0] edge_b2_extended;
-
-    // Evaluates the equation:
-    //
-    //     E(x,y) = A*x + B*y + C
-    //
-    // at the center of a pixel.
-    //
-    // The coordinates in gpu_pkg use fixed-point format. Since there are four
-    // fractional bits, pixel coordinate (x,y) is sampled at:
-    //
-    //     x_sample = x * 16 + 8
-    //     y_sample = y * 16 + 8
-    //
-    // The +8 represents the 0.5-pixel offset to the pixel center.
-    //
-    function automatic gpu_pkg::edge_value_t evaluate_edge(
-        input gpu_pkg::edge_ab_t a, input gpu_pkg::edge_ab_t b, input gpu_pkg::edge_c_t c,
-        input gpu_pkg::pixel_x_t x, input gpu_pkg::pixel_y_t y);
-
-        // Fixed-point pixel-center coordinates.
-        logic signed [ CW-1:0] sample_x;
-        logic signed [ CW-1:0] sample_y;
-
-        // Individual multiplication results.
-        logic signed [ 2*CW:0] ax;
-        logic signed [ 2*CW:0] by;
-
-        // Sign-extended terms used for the final addition.
-        logic signed [EVW-1:0] ax_extended;
-        logic signed [EVW-1:0] by_extended;
-        logic signed [EVW-1:0] c_extended;
-
-        begin
-            // Start with zero before inserting the pixel coordinates.
-            sample_x = '0;
-            sample_y = '0;
-
-            // Copy the integer pixel coordinates into the fixed-point signals.
-            sample_x[gpu_pkg::PIXEL_X_WIDTH-1:0] = x;
-            sample_y[gpu_pkg::PIXEL_Y_WIDTH-1:0] = y;
-
-
-            // Convert the integer pixel coordinates into fixed-point units.
-            //
-            // With four fractional bits, this multiplies by 16.
-            sample_x = sample_x <<< gpu_pkg::COORD_FRAC_BITS;
-
-            sample_y = sample_y <<< gpu_pkg::COORD_FRAC_BITS;
-
-
-            // Add 0.5 so that the edge function is evaluated at the pixel
-            // center instead of the pixel's upper-left corner.
-            sample_x = sample_x + gpu_pkg::screen_coord_t'(1 << (gpu_pkg::COORD_FRAC_BITS - 1));
-
-            sample_y = sample_y + gpu_pkg::screen_coord_t'(1 << (gpu_pkg::COORD_FRAC_BITS - 1));
-
-
-            // Calculate A*x and B*y.
-            ax = $signed(a) * $signed(sample_x);
-            by = $signed(b) * $signed(sample_y);
-
-
-            // Sign-extend all terms to the full edge-value width.
-            //
-            // This prevents width warnings and ensures that signed addition
-            // behaves correctly.
-            ax_extended = {{(EVW - (2 * CW + 1)) {ax[2*CW]}}, ax};
-
-            by_extended = {{(EVW - (2 * CW + 1)) {by[2*CW]}}, by};
-
-            c_extended = {{(EVW - (2 * CW + 1)) {c[2*CW]}}, c};
-
-
-            // Return:
-            //
-            //     E(x,y) = A*x + B*y + C
-            //
-            evaluate_edge = ax_extended + by_extended + c_extended;
-        end
-
-    endfunction
 
     //
     // This block calculates:
@@ -210,119 +125,32 @@ module bbox_walker (
     // - The candidate output for the current pixel
     //
     always_comb begin
+        // The setup stage has already converted edge equations into
+        // per-pixel increments. The walker only performs additions.
+        step_x0 = setup_reg.edge_dx[0];
+        step_x1 = setup_reg.edge_dx[1];
+        step_x2 = setup_reg.edge_dx[2];
+        step_y0 = setup_reg.edge_dy[0];
+        step_y1 = setup_reg.edge_dy[1];
+        step_y2 = setup_reg.edge_dy[2];
 
+        step_z_x = setup_reg.z_dx;
+        step_z_y = setup_reg.z_dy;
+        step_color_x = setup_reg.color_dx;
+        step_color_y = setup_reg.color_dy;
 
-        // =====================================================================
-        // Sign-extend the A coefficients
-        // =====================================================================
-
-        edge_a0_extended = {
-            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_a0[gpu_pkg::EDGE_AB_WIDTH-1]}},
-            setup_reg.edge_a0
-        };
-
-        edge_a1_extended = {
-            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_a1[gpu_pkg::EDGE_AB_WIDTH-1]}},
-            setup_reg.edge_a1
-        };
-
-        edge_a2_extended = {
-            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_a2[gpu_pkg::EDGE_AB_WIDTH-1]}},
-            setup_reg.edge_a2
-        };
-
-
-        // =====================================================================
-        // Sign-extend the B coefficients
-        // =====================================================================
-
-        edge_b0_extended = {
-            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_b0[gpu_pkg::EDGE_AB_WIDTH-1]}},
-            setup_reg.edge_b0
-        };
-
-        edge_b1_extended = {
-            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_b1[gpu_pkg::EDGE_AB_WIDTH-1]}},
-            setup_reg.edge_b1
-        };
-
-        edge_b2_extended = {
-            {(EVW - gpu_pkg::EDGE_AB_WIDTH) {setup_reg.edge_b2[gpu_pkg::EDGE_AB_WIDTH-1]}},
-            setup_reg.edge_b2
-        };
-
-
-        // =====================================================================
-        // Calculate horizontal edge increments
-        // =====================================================================
-        //
-        // For:
-        //
-        //     E(x,y) = A*x + B*y + C
-        //
-        // increasing x by one pixel changes E by:
-        //
-        //     A * 2^COORD_FRAC_BITS
-        //
-        step_x0 = edge_a0_extended <<< FB;
-        step_x1 = edge_a1_extended <<< FB;
-        step_x2 = edge_a2_extended <<< FB;
-
-
-        // =====================================================================
-        // Calculate vertical edge increments
-        // =====================================================================
-        //
-        // Increasing y by one pixel changes E by:
-        //
-        //     B * 2^COORD_FRAC_BITS
-        //
-        step_y0 = edge_b0_extended <<< FB;
-        step_y1 = edge_b1_extended <<< FB;
-        step_y2 = edge_b2_extended <<< FB;
-
-
-        // =====================================================================
-        // Build the current candidate output
-        // =====================================================================
-
-        // Default all fields to zero.
         candidate_next = '0;
-
-        // This is a normal pixel candidate, not an end-frame token.
-        candidate_next.end_frame = 1'b0;
-        candidate_next.triangle_valid = 1'b1;
-
-        // Current pixel coordinate.
         candidate_next.x = current_x;
         candidate_next.y = current_y;
+        candidate_next.edges[0] = current_edge0;
+        candidate_next.edges[1] = current_edge1;
+        candidate_next.edges[2] = current_edge2;
+        candidate_next.inclusive_edge = setup_reg.inclusive_edge;
+        candidate_next.z = current_z;
+        candidate_next.color = current_color;
 
-        // Edge values evaluated at the current pixel.
-        candidate_next.edge0 = current_edge0;
-        candidate_next.edge1 = current_edge1;
-        candidate_next.edge2 = current_edge2;
-
-        // Forward the top-left flags to edge_evaluator.
-        candidate_next.edge0_top_left = setup_reg.edge0_top_left;
-
-        candidate_next.edge1_top_left = setup_reg.edge1_top_left;
-
-        candidate_next.edge2_top_left = setup_reg.edge2_top_left;
-
-        // Forward the triangle for later interpolation.
-        candidate_next.triangle = setup_reg.triangle;
-
-
-        // =====================================================================
-        // Build the end-of-frame token
-        // =====================================================================
-
-        // End-of-frame packets do not represent a pixel.
         end_frame_data = '0;
-
         end_frame_data.end_frame = 1'b1;
-
-        end_frame_data.triangle_valid = 1'b0;
     end
 
 
@@ -373,6 +201,10 @@ module bbox_walker (
             current_edge0 <= '0;
             current_edge1 <= '0;
             current_edge2 <= '0;
+            row_z <= '0;
+            current_z <= '0;
+            row_color <= '0;
+            current_color <= '0;
         end else begin
             unique case (state)
 
@@ -407,7 +239,7 @@ module bbox_walker (
                              //
                              // Degenerate or off-screen triangles are ignored.
                              //
-                        else if (!input_data.triangle_valid) begin
+                        else if (input_data.empty) begin
                             state <= STATE_IDLE;
                         end  // -----------------------------------------------------
                              // Valid triangle
@@ -420,63 +252,27 @@ module bbox_walker (
                             setup_reg <= input_data;
 
                             // Start at the bounding-box minimum coordinates.
-                            current_x <= input_data.min_x;
-                            current_y <= input_data.min_y;
+                            current_x <= input_data.xmin;
+                            current_y <= input_data.ymin;
 
 
                             // Calculate the edge values at the first pixel.
-                            row_edge0 <= evaluate_edge(
-                                input_data.edge_a0,
-                                input_data.edge_b0,
-                                input_data.edge_c0,
-                                input_data.min_x,
-                                input_data.min_y
-                            );
-
-                            row_edge1 <= evaluate_edge(
-                                input_data.edge_a1,
-                                input_data.edge_b1,
-                                input_data.edge_c1,
-                                input_data.min_x,
-                                input_data.min_y
-                            );
-
-                            row_edge2 <= evaluate_edge(
-                                input_data.edge_a2,
-                                input_data.edge_b2,
-                                input_data.edge_c2,
-                                input_data.min_x,
-                                input_data.min_y
-                            );
+                            row_edge0 <= input_data.edge_start[0];
+                            row_edge1 <= input_data.edge_start[1];
+                            row_edge2 <= input_data.edge_start[2];
+                            row_z <= input_data.z_start;
+                            row_color <= input_data.color_start;
 
 
                             // Initialize the current edge values.
                             //
                             // These are initially the same as the row-start
                             // values because the walker starts at min_x/min_y.
-                            current_edge0 <= evaluate_edge(
-                                input_data.edge_a0,
-                                input_data.edge_b0,
-                                input_data.edge_c0,
-                                input_data.min_x,
-                                input_data.min_y
-                            );
-
-                            current_edge1 <= evaluate_edge(
-                                input_data.edge_a1,
-                                input_data.edge_b1,
-                                input_data.edge_c1,
-                                input_data.min_x,
-                                input_data.min_y
-                            );
-
-                            current_edge2 <= evaluate_edge(
-                                input_data.edge_a2,
-                                input_data.edge_b2,
-                                input_data.edge_c2,
-                                input_data.min_x,
-                                input_data.min_y
-                            );
+                            current_edge0 <= input_data.edge_start[0];
+                            current_edge1 <= input_data.edge_start[1];
+                            current_edge2 <= input_data.edge_start[2];
+                            current_z <= input_data.z_start;
+                            current_color <= input_data.color_start;
 
                             // Generate the first pixel candidate next.
                             state <= STATE_GENERATE;
@@ -523,8 +319,8 @@ module bbox_walker (
                         end  // -----------------------------------------------------
                              // Last pixel of the bounding box
                              // -----------------------------------------------------
-                        else if ((current_x == setup_reg.max_x) &&
-                                 (current_y == setup_reg.max_y)) begin
+                        else if ((current_x == setup_reg.xmax) &&
+                                 (current_y == setup_reg.ymax)) begin
                             state <= STATE_IDLE;
                         end  // -----------------------------------------------------
                              // Move right by one pixel
@@ -533,7 +329,7 @@ module bbox_walker (
                              // X increases while the walker is within the current
                              // row.
                              //
-                        else if (current_x < setup_reg.max_x) begin
+                        else if (current_x < setup_reg.xmax) begin
                             current_x <= current_x + 1'b1;
 
                             // Moving right changes each edge by A*pixel_step.
@@ -542,6 +338,10 @@ module bbox_walker (
                             current_edge1 <= current_edge1 + step_x1;
 
                             current_edge2 <= current_edge2 + step_x2;
+                            current_z <= current_z + step_z_x;
+                            current_color.r <= current_color.r + step_color_x.r;
+                            current_color.g <= current_color.g + step_color_x.g;
+                            current_color.b <= current_color.b + step_color_x.b;
 
                             // Generate the next candidate.
                             state <= STATE_GENERATE;
@@ -553,19 +353,27 @@ module bbox_walker (
                              // return to min_x and increment Y.
                              //
                         else begin
-                            current_x <= setup_reg.min_x;
+                            current_x <= setup_reg.xmin;
                             current_y <= current_y + 1'b1;
 
                             // Update the edge values at the start of the row.
                             row_edge0 <= row_edge0 + step_y0;
                             row_edge1 <= row_edge1 + step_y1;
                             row_edge2 <= row_edge2 + step_y2;
+                            row_z <= row_z + step_z_y;
+                            row_color.r <= row_color.r + step_color_y.r;
+                            row_color.g <= row_color.g + step_color_y.g;
+                            row_color.b <= row_color.b + step_color_y.b;
 
                             // The new current pixel is the first pixel of the
                             // next row.
                             current_edge0 <= row_edge0 + step_y0;
                             current_edge1 <= row_edge1 + step_y1;
                             current_edge2 <= row_edge2 + step_y2;
+                            current_z <= row_z + step_z_y;
+                            current_color.r <= row_color.r + step_color_y.r;
+                            current_color.g <= row_color.g + step_color_y.g;
+                            current_color.b <= row_color.b + step_color_y.b;
 
                             // Generate the next row's first candidate.
                             state <= STATE_GENERATE;
